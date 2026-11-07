@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CHEFgo</title>
+<style>
+:root{--bg:#fbf7f2;--card:#fff;--ink:#241c15;--mut:#7a6a5c;--acc:#c2410c;--gold:#f59e0b;--line:#eadfd2;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17120e;--card:#221b15;--ink:#f6ede3;--mut:#b8a898;--line:#3a2f26;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17120e;--card:#221b15;--ink:#f6ede3;--mut:#b8a898;--line:#3a2f26;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.logo{font-weight:800;font-size:22px;letter-spacing:-.5px}.logo b{color:var(--acc)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;color:var(--mut);font:600 14px inherit;font-family:inherit;padding:8px 10px;border-radius:999px;cursor:pointer}
+nav button.on{background:var(--acc);color:#fff}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:34px;line-height:1.1;margin:12px 0}h2{font-size:22px;margin:24px 0 10px}
+.mut{color:var(--mut)}
+.btn{display:inline-block;background:var(--acc);color:#fff;border:0;padding:14px 22px;border-radius:999px;font:700 16px inherit;font-family:inherit;cursor:pointer;text-decoration:none}
+.btn.alt{background:none;color:var(--acc);border:2px solid var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:10px 0}
+.price{display:inline-block;background:var(--gold);color:#241c15;font-weight:700;font-size:13px;padding:3px 10px;border-radius:999px}
+.grid{display:grid;gap:10px}
+.chef{display:flex;gap:14px;align-items:center}
+.av{font-size:38px;background:var(--line);border-radius:16px;width:64px;height:64px;display:flex;align-items:center;justify-content:center;flex:none}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:16px inherit;font-family:inherit}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg label{margin:0;border:2px solid var(--line);border-radius:14px;padding:12px;text-align:center;cursor:pointer}
+.seg input{display:none}.seg input:checked+span{color:var(--acc)}
+.seg label:has(input:checked){border-color:var(--acc)}
+.ok{border-color:var(--acc)}
+.tag{font-size:12px;color:var(--mut)}
+.wide{overflow-x:auto}
+footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">CHEF<b>go</b></div>
+<nav id="nav"></nav>
+</header>
+<main>
+<section id="home">
+<h1>Hire a private chef in Lagos.</h1>
+<p class="mut">Restaurant-quality meals, cooked in your kitchen or delivered to your door. Book in a few taps.</p>
+<p><button class="btn" data-go="book">Book a Chef</button> <button class="btn alt" data-go="chefs">Meet the chefs</button></p>
+<h2>Our services</h2>
+<div class="grid" id="svc"></div>
+<p class="tag">Prices shown are sample prices for the demo.</p>
+</section>
+
+<section id="chefs" hidden>
+<h2>Featured chefs</h2>
+<div class="grid" id="chefList"></div>
+</section>
+
+<section id="book" hidden>
+<h2>Book a chef</h2>
+<form id="f">
+<label>How should it work?</label>
+<div class="seg">
+<label><input type="radio" name="mode" value="home" checked><span>Cook at my home</span></label>
+<label><input type="radio" name="mode" value="deliver"><span>Cook and deliver</span></label>
+</div>
+<label>Chef</label><select id="chef"></select>
+<label>Service</label><select id="service"></select>
+<label>Date</label><input type="date" id="date" required>
+<label id="tl">Time</label><input type="time" id="time" required>
+<div id="gw"><label>Number of guests</label><input type="number" id="guests" min="1" value="2"></div>
+<label>Area in Lagos</label><select id="area"></select>
+<label id="al">Kitchen address</label><input id="addr" placeholder="Street and landmark" required>
+<label>Notes (allergies, menu ideas)</label><textarea id="notes" rows="3"></textarea>
+<label>Your name</label><input id="name" required>
+<label>Phone / WhatsApp</label><input id="phone" type="tel" required>
+<p><button class="btn" type="submit">Send request</button></p>
+</form>
+<div id="done" class="card ok" hidden></div>
+</section>
+
+<section id="admin" hidden>
+<h2>Admin</h2>
+<p class="mut">Requests saved on this device appear here. Sharing between phones needs a database (next step).</p>
+<div id="reqs"></div>
+<p><button class="btn alt" id="clr">Clear requests</button></p>
+<h2>Add a chef</h2>
+<div class="card">
+<label>Name</label><input id="cn"><label>Years of experience</label><input id="cy" type="number" min="0">
+<label>Specialty</label><input id="cs">
+<p><button class="btn" id="addc">Add chef</button></p>
+</div>
+</section>
+</main>
+<footer>CHEFgo &middot; Lagos &middot; demo version</footer>
+
+<script>
+var WA="2340000000000";
+var AREAS=["Victoria Island","Ikoyi","Lekki","Ajah","Ikeja","Yaba","Surulere","Maryland"];
+var SERVICES=[["Private Dining","From ₦100,000","Intimate dinners and date nights at home.","🍽️"],["Events & Parties","From ₦150,000","Small gatherings to large celebrations.","🎉"],["Weekly Meal Prep","From ₦120,000/week","Fresh meals prepped for your week.","🥘"],["Cook & Deliver","From ₦25,000","Chef-cooked meals delivered to you.","🛵"]];
+var DEF=[{n:"Chef Ore",y:4,s:"Continental and pasta",e:"👨‍🍳"},{n:"Chef Amaka",y:7,s:"Nigerian party food",e:"👩‍🏽‍🍳"},{n:"Chef Tunde",y:5,s:"Grills and suya",e:"🔥"},{n:"Chef Zainab",y:6,s:"Healthy meal prep",e:"🥗"}];
+function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var chefs=load("cg_chefs",DEF),reqs=load("cg_reqs",[]),pick="";
+function esc(s){var d=document.createElement("div");d.textContent=s==null?"":String(s);return d.innerHTML}
+var V=["home","chefs","book","admin"],L={home:"Home",chefs:"Chefs",book:"Book",admin:"Admin"};
+function show(){
+var h=location.hash.slice(1);if(V.indexOf(h)<0)h="home";
+V.forEach(function(v){document.getElementById(v).hidden=v!==h});
+document.getElementById("nav").innerHTML=V.map(function(v){return '<button data-go="'+v+'" class="'+(v===h?"on":"")+'">'+L[v]+'</button>'}).join("");
+render(h);window.scrollTo(0,0)}
+function render(h){
+if(h==="home")document.getElementById("svc").innerHTML=SERVICES.map(function(s){return '<div class="card"><div style="font-size:30px">'+s[3]+'</div><b>'+esc(s[0])+'</b> <span class="price">'+esc(s[1])+'</span><p class="mut" style="margin:6px 0 0">'+esc(s[2])+'</p></div>'}).join("");
+if(h==="chefs")document.getElementById("chefList").innerHTML=chefs.map(function(c,i){return '<div class="card chef"><div class="av">'+esc(c.e||"👨‍🍳")+'</div><div style="flex:1"><b>'+esc(c.n)+'</b><div class="tag">'+esc(c.y)+' years exp. &middot; ★ 5.0</div><div class="mut">'+esc(c.s)+'</div></div><button class="btn" data-book="'+i+'">Book</button></div>'}).join("");
+if(h==="book"){
+var cs=document.getElementById("chef");cs.innerHTML='<option value="">Any available chef</option>'+chefs.map(function(c){return '<option>'+esc(c.n)+'</option>'}).join("");if(pick)cs.value=pick;
+document.getElementById("service").innerHTML=SERVICES.map(function(s){return '<option>'+esc(s[0])+'</option>'}).join("");
+document.getElementById("area").innerHTML=AREAS.map(function(a){return '<option>'+esc(a)+'</option>'}).join("");
+mode()}
+if(h==="admin")drawReqs()}
+function mode(){
+var d=document.querySelector('input[name="mode"]:checked').value==="deliver";
+document.getElementById("gw").hidden=d;
+document.getElementById("al").textContent=d?"Delivery address":"Kitchen address";
+document.getElementById("tl").textContent=d?"Delivery time":"Time";
+if(d)document.getElementById("service").value="Cook & Deliver"}
+function drawReqs(){
+var el=document.getElementById("reqs");
+el.innerHTML=reqs.length?reqs.slice().reverse().map(function(r){return '<div class="card"><b>'+esc(r.name)+'</b> &middot; '+esc(r.phone)+'<div>'+esc(r.mode==="deliver"?"Cook and deliver":"Cook at home")+' &middot; '+esc(r.service)+'</div><div class="mut">'+esc(r.date)+' '+esc(r.time)+' &middot; '+esc(r.area)+(r.mode==="deliver"?"":" &middot; "+esc(r.guests)+" guests")+'</div><div class="mut">'+esc(r.addr)+'</div><div class="mut">Chef: '+esc(r.chef||"Any")+'</div>'+(r.notes?'<div class="tag">'+esc(r.notes)+'</div>':"")+'</div>'}).join(""):'<div class="card mut">No requests yet.</div>'}
+document.addEventListener("click",function(e){
+var t=e.target.closest("[data-go],[data-book]");if(!t)return;
+if(t.dataset.book!==undefined){pick=chefs[+t.dataset.book].n;location.hash="book";return}
+if(t.dataset.go==="book")pick="";
+location.hash=t.dataset.go;if(location.hash.slice(1)===t.dataset.go)show()});
+document.querySelectorAll('input[name="mode"]').forEach(function(r){r.addEventListener("change",mode)});
+document.getElementById("f").addEventListener("submit",function(e){
+e.preventDefault();
+var g=function(i){return document.getElementById(i).value};
+var r={mode:document.querySelector('input[name="mode"]:checked').value,chef:g("chef"),service:g("service"),date:g("date"),time:g("time"),guests:g("guests"),area:g("area"),addr:g("addr"),notes:g("notes"),name:g("name"),phone:g("phone")};
+reqs.push(r);save("cg_reqs",reqs);
+var msg="Hi CHEFgo, I’d like to book: "+(r.mode==="deliver"?"cook and deliver":"cook at home")+", "+r.service+", "+r.date+" "+r.time+", "+r.area+". Name: "+r.name;
+var d=document.getElementById("done");d.hidden=false;
+d.innerHTML="<b>Request sent, "+esc(r.name)+".</b><p class=\"mut\">We’ll confirm your booking shortly. For a faster reply, message us on WhatsApp.</p><a class=\"btn\" target=\"_blank\" rel=\"noopener\" href=\"https://wa.me/"+WA+"?text="+encodeURIComponent(msg)+"\">Chat on WhatsApp</a>";
+e.target.reset();mode();d.scrollIntoView()});
+document.getElementById("clr").addEventListener("click",function(){reqs=[];save("cg_reqs",reqs);drawReqs()});
+document.getElementById("addc").addEventListener("click",function(){
+var n=document.getElementById("cn").value.trim();if(!n)return;
+chefs.push({n:n,y:document.getElementById("cy").value||0,s:document.getElementById("cs").value,e:"👨‍🍳"});save("cg_chefs",chefs);
+["cn","cy","cs"].forEach(function(i){document.getElementById(i).value=""});alert("Chef added.")});
+window.addEventListener("hashchange",show);show();
+</script>
+</body>
+</html>
