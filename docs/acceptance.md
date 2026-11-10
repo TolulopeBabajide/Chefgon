@@ -1,0 +1,33 @@
+# Booking foundation: acceptance and verification
+
+Scope: issues #1, #2, #3 and the initial tests for #7. This is a manual-enquiry foundation, not production booking submission. Do not merge on the basis of logic tests alone: the browser suite and manual checks below remain required.
+
+## Automated coverage
+
+`npm test` runs 12 tests against production `booking.js`: valid modes/services; unknown choices; bounded integer quantities; Lagos timezone; past/exact-now/invalid timestamps; leap years; text limits and trimming; Nigerian/international phone syntax; complete message contents; absent/placeholder operator configuration; special-character encoding; legacy cleanup failure.
+
+`npm run test:browser` runs eight scenarios against the actual page: unconfigured handoff; both mode transitions and delivery quantities; accessible validation/error preservation; configured WhatsApp URL and stale review invalidation; old-data cleanup and direct admin hash; denied storage; HTML-like input/sample ratings; mobile layout/programmatic labels/keyboard mode control. Third-party opening is intercepted and never sends a message.
+
+Prior review reproduced these original regressions with the original script: delivery→home retained Cook & Deliver; failed local storage still displayed Request sent; past dates were accepted; WhatsApp omitted chef/address/contact/allergy details. Current logic tests cover the relevant domain cases; browser tests cover mode wiring and the handoff.
+
+## Manual acceptance checklist
+
+- [ ] At 375px mobile width and desktop width, complete both cooking modes; ensure no horizontal page scrolling or clipped controls.
+- [ ] Using keyboard only, navigate all form fields, switch mode with radio controls, submit invalid data and follow error links; check visible focus and screen-reader error announcements.
+- [ ] Verify cook-at-home services cannot be combined with delivery, and quantity remains available with the correct label.
+- [ ] Test a past date, today's elapsed Lagos time, a future date, blank/zero/fractional quantity, whitespace-only name/address and invalid phone. Check entered data stays intact.
+- [ ] Check every reviewed field including chef, address, customer phone, quantity and allergy/menu notes. Change any field; the old review must disappear.
+- [ ] In the default configuration, WhatsApp is disabled and no message or confirmed-booking claim appears.
+- [ ] In a local test configuration with a real operator-controlled number, prepare a request and open WhatsApp. Cancel without sending: the site must not claim it was sent. With the operator's agreement, send a test message there and independently verify complete receipt. Do not commit the test number.
+- [ ] Leave a review open until its requested time passes, then try to open WhatsApp: revalidation must reject it.
+- [ ] Seed legacy `cg_reqs` and `cg_chefs` using synthetic records on a test profile, reload and verify removal; deny storage access and verify a cleanup notice without a crash.
+- [ ] Open `#admin`; no administration or old booking records should appear. Check sample profiles/prices have no fabricated reviews.
+- [ ] Refresh/close the page: the app must not restore customer details from localStorage or sessionStorage. Browser-managed autofill is independent of app storage.
+
+## Remaining production gates
+
+- [ ] #4: choose backend/identity, persist requests durably, enforce roles, test two-device receipt and idempotent retries.
+- [ ] #5: quote/version/approve the agreed meal specification before preparation.
+- [ ] #6: verify real chefs and confirm capacity, service areas and fulfilment responsibility.
+
+No real customer data, live messages, paid infrastructure or production deployment is required to run automated tests.
