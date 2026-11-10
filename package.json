@@ -1,0 +1,12 @@
+{
+  "name": "chefgo-booking-demo",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "check": "node --check booking.js && node --check app.js && node --check config.js",
+    "test": "node --test tests/booking.test.cjs",
+    "test:browser": "node --test tests/browser.cjs"
+  },
+  "engines": { "node": ">=22" },
+  "devDependencies": { "playwright": "1.62.1" }
+}

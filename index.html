@@ -31,20 +31,29 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
 input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:16px inherit;font-family:inherit}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg label{margin:0;border:2px solid var(--line);border-radius:14px;padding:12px;text-align:center;cursor:pointer}
-.seg input{display:none}.seg input:checked+span{color:var(--acc)}
+.seg input{width:auto;margin-right:6px}.seg input:checked+span{color:var(--acc)}
 .seg label:has(input:checked){border-color:var(--acc)}
 .ok{border-color:var(--acc)}
 .tag{font-size:12px;color:var(--mut)}
 .wide{overflow-x:auto}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:600;margin:12px 0 4px}
+[hidden]{display:none!important}.error{color:var(--acc);font-weight:600}
+[aria-invalid="true"]{outline:2px solid var(--acc)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.review{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.btn:disabled{opacity:.65;cursor:not-allowed}
+@media(max-width:440px){header{align-items:flex-start;flex-direction:column}h1{font-size:30px}.chef{flex-wrap:wrap}}
 footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
 </style>
 </head>
 <body>
 <header>
 <div class="logo">CHEF<b>go</b></div>
-<nav id="nav"></nav>
+<nav id="nav" aria-label="Main navigation"></nav>
 </header>
 <main>
+<p class="card tag" id="demoNotice">Demo: chefs and prices are samples. Requests require an operator to confirm availability, ingredients and price.</p>
+<p id="storageNotice" class="card error" role="status" hidden></p>
 <section id="home">
 <h1>Hire a private chef in Lagos.</h1>
 <p class="mut">Restaurant-quality meals, cooked in your kitchen or delivered to your door. Book in a few taps.</p>
@@ -55,102 +64,50 @@ footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
 </section>
 
 <section id="chefs" hidden>
-<h2>Featured chefs</h2>
+<h2>Sample chef profiles</h2><p class="mut">Illustrative profiles, not verified or bookable availability.</p>
 <div class="grid" id="chefList"></div>
 </section>
 
 <section id="book" hidden>
 <h2>Book a chef</h2>
-<form id="f">
-<label>How should it work?</label>
+<p class="mut" id="privacyNotice">Your details stay in this page’s memory; this app does not save them in browser storage. If you continue to WhatsApp, you share the reviewed details with the operator. No booking is confirmed here.</p>
+<p class="tag">All dates and times are in Lagos (UTC+01:00). Chef availability must be confirmed.</p>
+<div id="formErrors" class="card error" role="alert" tabindex="-1" hidden></div>
+<form id="f" novalidate aria-describedby="privacyNotice">
+<fieldset><legend>How should it work?</legend>
 <div class="seg">
-<label><input type="radio" name="mode" value="home" checked><span>Cook at my home</span></label>
-<label><input type="radio" name="mode" value="deliver"><span>Cook and deliver</span></label>
-</div>
-<label>Chef</label><select id="chef"></select>
-<label>Service</label><select id="service"></select>
-<label>Date</label><input type="date" id="date" required>
-<label id="tl">Time</label><input type="time" id="time" required>
-<div id="gw"><label>Number of guests</label><input type="number" id="guests" min="1" value="2"></div>
-<label>Area in Lagos</label><select id="area"></select>
-<label id="al">Kitchen address</label><input id="addr" placeholder="Street and landmark" required>
-<label>Notes (allergies, menu ideas)</label><textarea id="notes" rows="3"></textarea>
-<label>Your name</label><input id="name" required>
-<label>Phone / WhatsApp</label><input id="phone" type="tel" required>
-<p><button class="btn" type="submit">Send request</button></p>
+<label><input type="radio" id="modeHome" name="mode" value="home" checked><span>Cook at my home</span></label>
+<label><input type="radio" id="modeDeliver" name="mode" value="deliver"><span>Cook and deliver</span></label>
+</div></fieldset>
+<label for="chef">Chef</label><select id="chef"></select>
+<label for="service">Service</label><select id="service"></select>
+<label for="date">Date (Lagos)</label><input type="date" id="date" required>
+<label id="tl" for="time">Time (Lagos)</label><input type="time" id="time" required>
+<label id="quantityLabel" for="quantity">Number of guests</label><input type="number" id="quantity" min="1" max="100" step="1" value="2" required>
+<label for="area">Area in Lagos</label><select id="area"></select>
+<label id="al" for="addr">Kitchen address</label><input maxlength="300" id="addr" placeholder="Street and landmark" required>
+<label for="notes">Allergies and menu notes</label><textarea id="notes" rows="3" maxlength="2000" aria-describedby="allergyHelp"></textarea><p class="tag" id="allergyHelp">Mention allergies explicitly. A chef must confirm whether they can safely accommodate them; exclusions alone do not guarantee this.</p>
+<label for="name">Your name</label><input id="name" maxlength="100" autocomplete="name" required>
+<label for="phone">Phone / WhatsApp</label><input id="phone" type="tel" maxlength="30" autocomplete="tel" required>
+<p><button class="btn" type="submit">Review request</button></p>
 </form>
-<div id="done" class="card ok" hidden></div>
+<section id="done" class="card ok" aria-labelledby="reviewTitle" hidden>
+<h2 id="reviewTitle" tabindex="-1">Review your request — not sent</h2>
+<p>Check these details. Opening WhatsApp does not send them: press Send there, then wait for the operator to confirm availability and the total price.</p>
+<pre id="reviewText" class="review"></pre>
+<p id="handoffStatus" role="status"></p>
+<p id="configNotice" class="error" hidden>WhatsApp handoff is unavailable in this demo. The site owner must configure a real operator number before requests can be shared.</p>
+<button id="openWhatsapp" class="btn" type="button" disabled>Open WhatsApp to send</button>
+<p id="openStatus" role="status"></p>
+</section>
 </section>
 
-<section id="admin" hidden>
-<h2>Admin</h2>
-<p class="mut">Requests saved on this device appear here. Sharing between phones needs a database (next step).</p>
-<div id="reqs"></div>
-<p><button class="btn alt" id="clr">Clear requests</button></p>
-<h2>Add a chef</h2>
-<div class="card">
-<label>Name</label><input id="cn"><label>Years of experience</label><input id="cy" type="number" min="0">
-<label>Specialty</label><input id="cs">
-<p><button class="btn" id="addc">Add chef</button></p>
-</div>
-</section>
+
 </main>
 <footer>CHEFgo &middot; Lagos &middot; demo version</footer>
 
-<script>
-var WA="2340000000000";
-var AREAS=["Victoria Island","Ikoyi","Lekki","Ajah","Ikeja","Yaba","Surulere","Maryland"];
-var SERVICES=[["Private Dining","From ₦100,000","Intimate dinners and date nights at home.","🍽️"],["Events & Parties","From ₦150,000","Small gatherings to large celebrations.","🎉"],["Weekly Meal Prep","From ₦120,000/week","Fresh meals prepped for your week.","🥘"],["Cook & Deliver","From ₦25,000","Chef-cooked meals delivered to you.","🛵"]];
-var DEF=[{n:"Chef Ore",y:4,s:"Continental and pasta",e:"👨‍🍳"},{n:"Chef Amaka",y:7,s:"Nigerian party food",e:"👩‍🏽‍🍳"},{n:"Chef Tunde",y:5,s:"Grills and suya",e:"🔥"},{n:"Chef Zainab",y:6,s:"Healthy meal prep",e:"🥗"}];
-function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
-function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-var chefs=load("cg_chefs",DEF),reqs=load("cg_reqs",[]),pick="";
-function esc(s){var d=document.createElement("div");d.textContent=s==null?"":String(s);return d.innerHTML}
-var V=["home","chefs","book","admin"],L={home:"Home",chefs:"Chefs",book:"Book",admin:"Admin"};
-function show(){
-var h=location.hash.slice(1);if(V.indexOf(h)<0)h="home";
-V.forEach(function(v){document.getElementById(v).hidden=v!==h});
-document.getElementById("nav").innerHTML=V.map(function(v){return '<button data-go="'+v+'" class="'+(v===h?"on":"")+'">'+L[v]+'</button>'}).join("");
-render(h);window.scrollTo(0,0)}
-function render(h){
-if(h==="home")document.getElementById("svc").innerHTML=SERVICES.map(function(s){return '<div class="card"><div style="font-size:30px">'+s[3]+'</div><b>'+esc(s[0])+'</b> <span class="price">'+esc(s[1])+'</span><p class="mut" style="margin:6px 0 0">'+esc(s[2])+'</p></div>'}).join("");
-if(h==="chefs")document.getElementById("chefList").innerHTML=chefs.map(function(c,i){return '<div class="card chef"><div class="av">'+esc(c.e||"👨‍🍳")+'</div><div style="flex:1"><b>'+esc(c.n)+'</b><div class="tag">'+esc(c.y)+' years exp. &middot; ★ 5.0</div><div class="mut">'+esc(c.s)+'</div></div><button class="btn" data-book="'+i+'">Book</button></div>'}).join("");
-if(h==="book"){
-var cs=document.getElementById("chef");cs.innerHTML='<option value="">Any available chef</option>'+chefs.map(function(c){return '<option>'+esc(c.n)+'</option>'}).join("");if(pick)cs.value=pick;
-document.getElementById("service").innerHTML=SERVICES.map(function(s){return '<option>'+esc(s[0])+'</option>'}).join("");
-document.getElementById("area").innerHTML=AREAS.map(function(a){return '<option>'+esc(a)+'</option>'}).join("");
-mode()}
-if(h==="admin")drawReqs()}
-function mode(){
-var d=document.querySelector('input[name="mode"]:checked').value==="deliver";
-document.getElementById("gw").hidden=d;
-document.getElementById("al").textContent=d?"Delivery address":"Kitchen address";
-document.getElementById("tl").textContent=d?"Delivery time":"Time";
-if(d)document.getElementById("service").value="Cook & Deliver"}
-function drawReqs(){
-var el=document.getElementById("reqs");
-el.innerHTML=reqs.length?reqs.slice().reverse().map(function(r){return '<div class="card"><b>'+esc(r.name)+'</b> &middot; '+esc(r.phone)+'<div>'+esc(r.mode==="deliver"?"Cook and deliver":"Cook at home")+' &middot; '+esc(r.service)+'</div><div class="mut">'+esc(r.date)+' '+esc(r.time)+' &middot; '+esc(r.area)+(r.mode==="deliver"?"":" &middot; "+esc(r.guests)+" guests")+'</div><div class="mut">'+esc(r.addr)+'</div><div class="mut">Chef: '+esc(r.chef||"Any")+'</div>'+(r.notes?'<div class="tag">'+esc(r.notes)+'</div>':"")+'</div>'}).join(""):'<div class="card mut">No requests yet.</div>'}
-document.addEventListener("click",function(e){
-var t=e.target.closest("[data-go],[data-book]");if(!t)return;
-if(t.dataset.book!==undefined){pick=chefs[+t.dataset.book].n;location.hash="book";return}
-if(t.dataset.go==="book")pick="";
-location.hash=t.dataset.go;if(location.hash.slice(1)===t.dataset.go)show()});
-document.querySelectorAll('input[name="mode"]').forEach(function(r){r.addEventListener("change",mode)});
-document.getElementById("f").addEventListener("submit",function(e){
-e.preventDefault();
-var g=function(i){return document.getElementById(i).value};
-var r={mode:document.querySelector('input[name="mode"]:checked').value,chef:g("chef"),service:g("service"),date:g("date"),time:g("time"),guests:g("guests"),area:g("area"),addr:g("addr"),notes:g("notes"),name:g("name"),phone:g("phone")};
-reqs.push(r);save("cg_reqs",reqs);
-var msg="Hi CHEFgo, I’d like to book: "+(r.mode==="deliver"?"cook and deliver":"cook at home")+", "+r.service+", "+r.date+" "+r.time+", "+r.area+". Name: "+r.name;
-var d=document.getElementById("done");d.hidden=false;
-d.innerHTML="<b>Request sent, "+esc(r.name)+".</b><p class=\"mut\">We’ll confirm your booking shortly. For a faster reply, message us on WhatsApp.</p><a class=\"btn\" target=\"_blank\" rel=\"noopener\" href=\"https://wa.me/"+WA+"?text="+encodeURIComponent(msg)+"\">Chat on WhatsApp</a>";
-e.target.reset();mode();d.scrollIntoView()});
-document.getElementById("clr").addEventListener("click",function(){reqs=[];save("cg_reqs",reqs);drawReqs()});
-document.getElementById("addc").addEventListener("click",function(){
-var n=document.getElementById("cn").value.trim();if(!n)return;
-chefs.push({n:n,y:document.getElementById("cy").value||0,s:document.getElementById("cs").value,e:"👨‍🍳"});save("cg_chefs",chefs);
-["cn","cy","cs"].forEach(function(i){document.getElementById(i).value=""});alert("Chef added.")});
-window.addEventListener("hashchange",show);show();
-</script>
+<script src="config.js"></script>
+<script src="booking.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
