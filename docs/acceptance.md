@@ -31,3 +31,20 @@ Prior review reproduced these original regressions with the original script: del
 - [ ] #6: verify real chefs and confirm capacity, service areas and fulfilment responsibility.
 
 No real customer data, live messages, paid infrastructure or production deployment is required to run automated tests.
+
+## Shared-booking pilot acceptance (#4)
+
+The subsequent backend branch adds Node HTTP and SQLite persistence. The API/failure tests run with `npm test`; the additional end-to-end scenarios run with `npm run test:browser`. See [backend.md](backend.md) for the selected architecture and deployment constraints.
+
+- [ ] Customer A submits a reviewed order and receives a durable ID. A separately authenticated operator context sees the same ID and all required details.
+- [ ] Customer B cannot list or retrieve A's order. The browser must not display another account's records after sign-out/re-login.
+- [ ] An unassigned chef cannot retrieve the order. Operator assignment grants access only to the selected active chef; reassignment removes the previous chef's access.
+- [ ] Client-supplied role/customer/status fields cannot grant permissions or bypass server-side validation.
+- [ ] A database/audit commit failure returns an error without a submitted confirmation or orphan booking. Losing a response after commit and retrying the same key produces one order.
+- [ ] Revocation/expiry is rejected on the next protected request; key rotation preserves identity/history and invalidates the previous key.
+- [ ] Verify SQLite persistence after restart, audit fields without request-body/credential logging, deletion tombstones, account erasure and 30/90-day retention commands.
+- [ ] Confirm host/origin restrictions, body limits, rate limits, and that database/server/configuration secrets cannot be fetched as static files.
+- [ ] On two real devices, use privately issued test access keys, submit and receive the same order, and test sign-out. Browser automation uses isolated contexts as device substitutes; physical devices remain a manual gate.
+- [ ] Before any real data: choose the responsible operator, HTTPS host with persistent disk, encrypted backups/restore procedure and a daily purge scheduler. Provision no public accounts or production endpoint until reviewed.
+
+Submission records receipt by the service only. Chef agreement, ingredient confirmation, pricing and preparation approval remain #5/#6. The top-level production gates above are not satisfied merely by passing API tests.
