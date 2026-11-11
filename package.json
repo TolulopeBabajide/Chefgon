@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "check": "node --check booking.js && node --check app.js && node --check config.js && node --check server/store.cjs && node --check server/quote-validation.cjs && node --check server/errors.cjs && node --check server/http.cjs && node --check server/start.cjs && node --check server/manage.cjs",
-    "test": "node --test tests/booking.test.cjs tests/server.test.cjs tests/quotes.test.cjs",
+    "check": "node --check booking.js && node --check app.js && node --check operations-ui.js && node --check config.js && node --check server/store.cjs && node --check server/operations.cjs && node --check server/quote-validation.cjs && node --check server/errors.cjs && node --check server/http.cjs && node --check server/start.cjs && node --check server/manage.cjs",
+    "test": "node --test tests/booking.test.cjs tests/server.test.cjs tests/quotes.test.cjs tests/operations.test.cjs",
     "test:browser": "node --test tests/browser.cjs tests/shared-browser.cjs",
     "start": "node server/start.cjs"
   },

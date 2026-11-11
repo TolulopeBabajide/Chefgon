@@ -49,4 +49,9 @@ The subsequent backend branch adds Node HTTP and SQLite persistence. The API/fai
 - [ ] On two real devices, use privately issued test access keys, submit and receive the same order, and test sign-out. Browser automation uses isolated contexts as device substitutes; physical devices remain a manual gate.
 - [ ] Before any real data: choose the responsible operator, HTTPS host with persistent disk, encrypted backups/restore procedure and a daily purge scheduler. Provision no public accounts or production endpoint until reviewed.
 
-Submission records receipt by the service only. Chef agreement, ingredient confirmation, pricing and preparation approval remain #5/#6. The top-level production gates above are not satisfied merely by passing API tests.
+Submission records receipt by the service only. Quote approval and guarded fulfilment are implemented in the pilot; their human acceptance procedures remain required. The top-level production gates above are not satisfied merely by passing API tests.
+
+
+## Chef review and fulfilment acceptance (#6)
+
+The application checks, role rules, capacity-window semantics, migration and human verification/delivery limits are documented in [fulfilment.md](fulfilment.md). Its acceptance checklist and the operations API/browser tests extend the earlier booking/quote checks. Synthetic review fixtures and passing tests do not verify actual chefs or delivery.

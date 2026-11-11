@@ -1,3 +1,4 @@
+const { readyChef } = require('./fixtures.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { mkdtempSync, rmSync, readFileSync, statSync } = require('node:fs');
@@ -11,6 +12,7 @@ const valid = () => ({ mode: 'home', chef: 'Chef Ore', service: 'Private Dining'
 async function setup(t, options = {}) {
   const store = new Store(':memory:', options.clock);
   const accounts = Object.fromEntries(['customer', 'other', 'operator', 'chef', 'otherChef'].map(name => [name, store.provision(name, name === 'other' ? 'customer' : name === 'otherChef' ? 'chef' : name)]));
+  for (const name of ['chef', 'otherChef']) readyChef(store, accounts.operator.user, accounts[name].user.id);
   const server = createServer({ store, origin: 'http://127.0.0.1:0', ...options });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;

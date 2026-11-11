@@ -16,7 +16,7 @@ class Store {
     if (filename !== ':memory:') chmodSync(filename, 0o600);
     this.db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;');
     const version = this.db.prepare('PRAGMA user_version').get().user_version;
-    if (version > 2) { this.db.close(); throw new Error('Unsupported database version'); }
+    if (version > 3) { this.db.close(); throw new Error('Unsupported database version'); }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('customer','chef','operator'))
@@ -46,6 +46,26 @@ class Store {
         );
         PRAGMA user_version=2;`);
     });
+    if (version < 3) this.transaction(() => {
+      this.db.exec(`
+        ALTER TABLE requests ADD COLUMN blocked_from TEXT;
+        ALTER TABLE audit ADD COLUMN reason TEXT;
+        CREATE TABLE chef_profiles (
+          chef_id TEXT PRIMARY KEY REFERENCES users(id), sample INTEGER NOT NULL DEFAULT 1,
+          verification_status TEXT NOT NULL DEFAULT 'pending', checks TEXT NOT NULL DEFAULT '{}',
+          evidence_reference TEXT NOT NULL DEFAULT '', checked_at INTEGER,
+          areas TEXT NOT NULL DEFAULT '[]', modes TEXT NOT NULL DEFAULT '[]',
+          max_quantity INTEGER NOT NULL DEFAULT 0, lead_minutes INTEGER NOT NULL DEFAULT 60
+        );
+        INSERT INTO chef_profiles(chef_id) SELECT id FROM users WHERE role='chef';
+        CREATE TABLE availability (id TEXT PRIMARY KEY,chef_id TEXT NOT NULL REFERENCES users(id),start_at INTEGER NOT NULL,end_at INTEGER NOT NULL,max_orders INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);
+        CREATE INDEX availability_chef ON availability(chef_id,start_at,end_at);
+        CREATE TABLE reservations (request_id TEXT PRIMARY KEY REFERENCES requests(id) ON DELETE CASCADE,window_id TEXT NOT NULL REFERENCES availability(id),active INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL);
+        CREATE INDEX reservations_window ON reservations(window_id,active);
+        CREATE TABLE reviews (request_id TEXT PRIMARY KEY REFERENCES requests(id) ON DELETE CASCADE,customer_id TEXT NOT NULL REFERENCES users(id),chef_id TEXT NOT NULL REFERENCES users(id),stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5),created_at INTEGER NOT NULL);
+        PRAGMA user_version=3;
+      `);
+    });
   }
   close() { this.db.close(); }
   transaction(fn) {
@@ -53,8 +73,8 @@ class Store {
     try { const value = fn(); this.db.exec('COMMIT'); return value; }
     catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
-  audit(actor, action, object) {
-    this.db.prepare('INSERT INTO audit VALUES (?,?,?,?,?)').run(randomUUID(), actor, action, object, this.clock());
+  audit(actor, action, object, reason = null) {
+    this.db.prepare('INSERT INTO audit(id,actor_id,action,object_id,created_at,reason) VALUES (?,?,?,?,?,?)').run(randomUUID(), actor, action, object, this.clock(), reason);
   }
   provision(name, role, days = 7) {
     if (typeof name !== 'string' || !name.trim() || name.length > 100 || !['customer', 'chef', 'operator'].includes(role)) throw new Error('Valid account name and role required');
@@ -64,6 +84,7 @@ class Store {
     const expiresAt = this.clock() + days * 86400000;
     this.transaction(() => {
       this.db.prepare('INSERT INTO users VALUES (?,?,?)').run(user.id, user.name, role);
+      if (role === 'chef') this.db.prepare('INSERT INTO chef_profiles(chef_id) VALUES (?)').run(user.id);
       this.db.prepare('INSERT INTO credentials(hash,user_id,expires_at) VALUES (?,?,?)').run(digest(token), user.id, expiresAt);
       this.audit(null, 'account.provisioned', user.id);
     });
@@ -97,10 +118,14 @@ class Store {
     this.transaction(() => {
       this.db.prepare('DELETE FROM credentials WHERE user_id=?').run(userId);
       this.db.prepare('UPDATE users SET name=? WHERE id=?').run('Deleted account', userId);
+      this.db.prepare('UPDATE reservations SET active=0 WHERE request_id IN (SELECT id FROM requests WHERE customer_id=? OR chef_id=?)').run(userId, userId);
+      this.db.prepare('DELETE FROM reviews WHERE customer_id=?').run(userId);
+      this.db.prepare("UPDATE chef_profiles SET sample=1,verification_status='pending',evidence_reference='',checks='{}',areas='[]',modes='[]' WHERE chef_id=?").run(userId);
+      this.db.prepare('UPDATE availability SET enabled=0 WHERE chef_id=?').run(userId);
       this.db.prepare('UPDATE quotes SET spec=NULL,items=NULL,allergy_note=NULL,approval_snapshot=NULL WHERE request_id IN (SELECT id FROM requests WHERE customer_id=?)').run(userId);
       this.db.prepare('UPDATE requests SET payload=NULL,deleted_at=? WHERE customer_id=? AND deleted_at IS NULL').run(this.clock(), userId);
       this.db.prepare("UPDATE quotes SET status='superseded' WHERE request_id IN (SELECT id FROM requests WHERE chef_id=?)").run(userId);
-      this.db.prepare("UPDATE requests SET approved_quote_id=NULL,status=CASE WHEN status='preparing' THEN 'blocked' ELSE 'submitted' END WHERE chef_id=?").run(userId);
+      this.db.prepare("UPDATE requests SET approved_quote_id=NULL,blocked_from=NULL,status=CASE WHEN status IN ('approved','preparing','ready','dispatched','delivered','served','blocked') THEN 'blocked' WHEN status IN ('submitted','quoted') THEN 'submitted' ELSE status END WHERE chef_id=?").run(userId);
       this.db.prepare('UPDATE requests SET chef_id=NULL WHERE chef_id=?').run(userId);
       this.audit(null, 'account.erased', userId);
     });
@@ -133,6 +158,10 @@ class Store {
         return { request: this.present(existing), replayed: true };
       }
       if (!result.ok) throw new ApiError(422, 'Check the request details.', result.errors);
+      if (B.isChefId(result.value.chef)) {
+        const profile = this.db.prepare('SELECT sample,verification_status FROM chef_profiles WHERE chef_id=?').get(result.value.chef);
+        if (!profile || profile.sample || profile.verification_status !== 'verified') throw new ApiError(422, 'Choose a currently reviewed, non-sample chef profile or Any available chef.', { chef: 'This chef profile is not currently available for requests.' });
+      }
       const id = randomUUID();
       this.db.prepare(`INSERT INTO requests(id,customer_id,idempotency_key,payload_hash,payload,created_at) VALUES (?,?,?,?,?,?)`).run(id, user.id, key, hash, payload, this.clock());
       this.audit(user.id, 'request.submitted', id);
@@ -141,18 +170,22 @@ class Store {
   }
   present(row) {
     const quotes = this.db.prepare('SELECT * FROM quotes WHERE request_id=? ORDER BY version DESC').all(row.id).map(q => this.quoteView(q));
-    return { id: row.id, customerId: row.customer_id, assignedChefId: row.chef_id, status: row.status, createdAt: row.created_at, details: JSON.parse(row.payload), quotes, quoteVersion: quotes[0]?.version || 0, approvedQuoteId: row.approved_quote_id };
+    const reservation = this.db.prepare('SELECT window_id,active FROM reservations WHERE request_id=?').get(row.id);
+    const review = this.db.prepare('SELECT stars FROM reviews WHERE request_id=?').get(row.id);
+    const details = JSON.parse(row.payload);
+    const preferred = B.isChefId(details.chef) ? this.db.prepare('SELECT name FROM users WHERE id=?').get(details.chef)?.name : null;
+    return { id: row.id, customerId: row.customer_id, assignedChefId: row.chef_id, status: row.status, createdAt: row.created_at, details, preferredChefName: preferred, quotes, quoteVersion: quotes[0]?.version || 0, approvedQuoteId: row.approved_quote_id, reservation: reservation ? { windowId: reservation.window_id, active: Boolean(reservation.active) } : null, reviewStars: review?.stars || null };
   }
   canRead(user, row) { return user.role === 'operator' || (user.role === 'customer' && user.id === row.customer_id) || (user.role === 'chef' && user.id === row.chef_id); }
   get(user, id) {
     const row = this.db.prepare('SELECT * FROM requests WHERE id=? AND deleted_at IS NULL').get(id);
     if (!row || !this.canRead(user, row)) throw new ApiError(404, 'Request not found.');
-    return this.present(row);
+    const request = this.present(row); request.actions = this.operationActions(user, request); return request;
   }
   list(user) {
     const condition = user.role === 'operator' ? '1=1' : user.role === 'customer' ? 'customer_id=?' : 'chef_id=?';
     const args = user.role === 'operator' ? [] : [user.id];
-    return this.db.prepare('SELECT * FROM requests WHERE deleted_at IS NULL AND ' + condition + ' ORDER BY created_at DESC LIMIT 100').all(...args).map(row => this.present(row));
+    return this.db.prepare('SELECT * FROM requests WHERE deleted_at IS NULL AND ' + condition + ' ORDER BY created_at DESC LIMIT 100').all(...args).map(row => { const r = this.present(row); r.actions = this.operationActions(user, r); return r; });
   }
   chefs(user) {
     if (user.role !== 'operator') throw new ApiError(403, 'Operator access required.');
@@ -163,9 +196,11 @@ class Store {
     if (user.role !== 'operator') throw new ApiError(403, 'Operator access required.');
     return this.transaction(() => {
       const current = this.get(user, id);
-      if (current.status === 'preparing' || current.status === 'blocked') throw new ApiError(409, 'Active preparation requires operator resolution before reassignment.');
+      if (!['submitted', 'quoted', 'approved'].includes(current.status)) throw new ApiError(409, 'This order cannot be reassigned in its current state.');
       if (!this.chefs(user).some(c => c.id === chefId)) throw new ApiError(422, 'Choose an active chef account.');
+      this.eligibleChef(chefId, current.details, id);
       if (current.assignedChefId !== chefId) {
+        this.release(id);
         this.db.prepare("UPDATE quotes SET status='superseded' WHERE request_id=?").run(id);
         this.db.prepare("UPDATE requests SET approved_quote_id=NULL,status='submitted' WHERE id=?").run(id);
       }
@@ -177,7 +212,10 @@ class Store {
   remove(user, id) {
     const request = this.get(user, id);
     if (user.role !== 'operator' && !(user.role === 'customer' && user.id === request.customerId)) throw new ApiError(403, 'Only the customer or an operator can delete this request.');
+    if (['approved', 'preparing', 'ready', 'dispatched', 'delivered', 'served', 'blocked'].includes(request.status)) throw new ApiError(409, 'Cancel or resolve the active order before deleting its stored details.');
     this.transaction(() => {
+      this.release(id);
+      this.db.prepare('DELETE FROM reviews WHERE request_id=?').run(id);
       this.db.prepare('UPDATE quotes SET spec=NULL,items=NULL,allergy_note=NULL,approval_snapshot=NULL WHERE request_id=?').run(id);
       this.db.prepare('UPDATE requests SET payload=NULL, deleted_at=? WHERE id=?').run(this.clock(), id);
       this.audit(user.id, 'request.deleted', id);
@@ -187,6 +225,7 @@ class Store {
     const now = this.clock();
     this.transaction(() => {
       // Payloads: 30 days. Non-payload retry/audit metadata: 90 days.
+      this.db.prepare('UPDATE reservations SET active=0 WHERE request_id IN (SELECT id FROM requests WHERE created_at<?)').run(now - 30 * 86400000);
       this.db.prepare('UPDATE quotes SET spec=NULL,items=NULL,allergy_note=NULL,approval_snapshot=NULL WHERE request_id IN (SELECT id FROM requests WHERE created_at<?)').run(now - 30 * 86400000);
       this.db.prepare('UPDATE requests SET payload=NULL,deleted_at=? WHERE created_at<? AND deleted_at IS NULL').run(now, now - 30 * 86400000);
       this.db.prepare('DELETE FROM requests WHERE created_at<?').run(now - 90 * 86400000);
@@ -205,8 +244,10 @@ class Store {
       if (user.role !== 'chef' || request.assignedChefId !== user.id) throw new ApiError(403, 'Only the assigned chef can propose a quote.');
       if (!['submitted', 'quoted', 'approved'].includes(request.status)) throw new ApiError(409, 'This request cannot be amended during or after preparation.');
       const quote = Q.proposal(input, request, this.clock());
+      this.eligibleChef(user.id, { ...request.details, ...quote.spec }, id);
       if (input.expectedVersion !== request.quoteVersion) throw new ApiError(409, 'The quote changed. Refresh before proposing a new version.');
       if (request.quoteVersion >= 50) throw new ApiError(409, 'Quote revision limit reached; contact the operator.');
+      this.release(id);
       this.db.prepare("UPDATE quotes SET status='superseded' WHERE request_id=?").run(id);
       const quoteId = randomUUID();
       this.db.prepare(`INSERT INTO quotes(id,request_id,version,chef_id,spec,items,currency,total_minor,expires_at,allergy_note,status,created_at)
@@ -227,6 +268,7 @@ class Store {
       if (!this.chefs({ role: 'operator' }).some(c => c.id === request.assignedChefId)) throw new ApiError(409, 'The assigned chef no longer has active access. Contact the operator.');
       if (input.decision === 'accept' && !input.acknowledged) throw new ApiError(422, 'Explicitly acknowledge the complete menu, substitutions, portions, total and allergy handling statement.');
       const accepted = input.decision === 'accept';
+      if (accepted) this.reserve(request, quote); else this.release(id);
       const snapshot = accepted ? JSON.stringify({ quoteId, version: quote.version, customerId: user.id, chefId: request.assignedChefId, acceptedAt: this.clock(), request: request.details, meal: quote.spec, items: quote.items, currency: quote.currency, totalMinor: quote.totalMinor, allergyNote: quote.allergyNote, acknowledged: true }) : null;
       this.db.prepare('UPDATE quotes SET status=?,approval_snapshot=? WHERE id=?').run(accepted ? 'accepted' : 'declined', snapshot, quoteId);
       this.db.prepare('UPDATE requests SET status=?,approved_quote_id=? WHERE id=?').run(accepted ? 'approved' : 'submitted', accepted ? quoteId : null, id);
@@ -241,10 +283,13 @@ class Store {
       const latest = request.quotes[0];
       if (!Q.exact(input, ['quoteId', 'expectedVersion']) || !latest || latest.id !== input.quoteId || latest.version !== input.expectedVersion || latest.status !== 'accepted' || request.approvedQuoteId !== latest.id || request.status !== 'approved' || !latest.approvalSnapshot) throw new ApiError(409, 'Preparation requires the current, explicitly approved quote.');
       if (B.requestedTime(request.details.date, request.details.time) <= this.clock()) throw new ApiError(409, 'The requested meal time has passed. Contact the operator before preparation.');
+      const window = this.eligibleChef(user.id, { ...request.details, ...latest.spec }, id, false);
+      if (!this.db.prepare('SELECT 1 FROM reservations WHERE request_id=? AND window_id=? AND active=1').get(id, window.id)) throw new ApiError(409, 'Preparation requires a current capacity reservation and renewed approval.');
       this.db.prepare("UPDATE requests SET status='preparing' WHERE id=?").run(id);
       this.audit(user.id, 'preparation.started', latest.id);
       return this.get(user, id);
     });
   }
 }
+Object.assign(Store.prototype, require('./operations.cjs'));
 module.exports = { Store, ApiError, digest };
