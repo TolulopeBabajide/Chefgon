@@ -33,10 +33,13 @@ async function prepare(p) {
   await p.getByRole('button', { name: 'Book', exact: true }).click();
   await p.getByLabel('Date (Lagos)', { exact: true }).fill('2099-11-11');
   await p.locator('#time').fill('14:00');
+  await p.locator('#dishes').fill('Efo riro and chicken');
+  await p.locator('#budget').fill('50000.00');
+  await p.locator('#allergies').fill('Peanuts');
   await p.getByLabel('Kitchen address', { exact: true }).fill('Private household address');
   await p.getByLabel('Your name', { exact: true }).fill('Private customer name');
   await p.getByLabel('Phone / WhatsApp', { exact: true }).fill('08012345678');
-  await p.getByLabel('Allergies and menu notes', { exact: true }).fill('Private allergy notes');
+  await p.getByLabel('Additional menu notes', { exact: true }).fill('Private allergy notes');
   await p.getByRole('button', { name: 'Review request', exact: true }).click();
 }
 test('two isolated devices submit, receive, assign and restrict the same request', async t => {
@@ -116,4 +119,71 @@ test('revocation clears visible shared data on the next protected request', asyn
   await p.getByText('Access expired or was revoked. Sign in again.', { exact: true }).waitFor();
   assert.equal(await p.locator('#sharedRequests article').count(), 0);
   assert.equal(await p.locator('#addr').inputValue(), '');
+});
+async function quoteSetup(t) {
+  const x = await setup(t); const customer = await x.page('customer');
+  await prepare(customer);
+  await customer.getByRole('button', { name: 'Submit request to operator', exact: true }).click();
+  await customer.getByText('Submitted to the service. Request ID:', { exact: false }).waitFor();
+  const id = x.store.list(x.users.customer.user)[0].id;
+  x.store.assign(x.users.operator.user, id, x.users.chef.user.id);
+  const chef = await x.page('chef');
+  async function refresh(p) {
+    await p.getByRole('button', { name: 'Requests', exact: true }).click();
+    await p.getByRole('button', { name: 'Refresh requests', exact: true }).click();
+    await p.locator('[data-request-id="' + id + '"]').waitFor();
+  }
+  async function propose(version, ingredients = 'Spinach') {
+    await refresh(chef);
+    await chef.getByLabel('Proposed ingredients', { exact: true }).fill(ingredients);
+    await chef.getByLabel('Itemised charges: one label | NGN amount per line', { exact: true }).fill('Food | 30000.00\nDelivery | 1000.00');
+    await chef.getByLabel('Allergy handling statement and limitations', { exact: true }).fill('Peanuts disclosed. Please discuss ingredients and cross-contact limitations before approval.');
+    await chef.getByRole('button', { name: 'Send quote for approval', exact: true }).click();
+    await chef.getByText('Version ' + version + ' · proposed · NGN 31000.00', { exact: true }).waitFor();
+  }
+  async function accept(version) {
+    await refresh(customer);
+    const button = customer.getByRole('button', { name: 'Approve quote version ' + version, exact: true });
+    await button.waitFor(); assert.equal(await button.isDisabled(), true);
+    await customer.getByRole('checkbox', { name: /I approve this exact menu/ }).check();
+    await button.click(); await customer.getByText('Status: approved', { exact: true }).waitFor();
+  }
+  return { ...x, customer, chef, id, refresh, propose, accept };
+}
+test('customer reviews itemised quote, explicitly approves and chef starts that exact version', async t => {
+  const x = await quoteSetup(t); await x.propose(1); await x.accept(1);
+  const saved = x.store.get(x.users.customer.user, x.id);
+  assert.equal(saved.quotes[0].approvalSnapshot.totalMinor, 3100000);
+  assert.equal(saved.quotes[0].approvalSnapshot.meal.allergies, 'Peanuts');
+  await x.refresh(x.chef);
+  await x.chef.getByRole('button', { name: 'Start approved preparation', exact: true }).click();
+  await x.chef.getByText('Status: preparing', { exact: true }).waitFor();
+  assert.equal(await x.chef.locator('.quote-editor').count(), 0);
+});
+test('amended ingredients clear approval and repeat orders require new timing and a new quote', async t => {
+  const x = await quoteSetup(t); await x.propose(1); await x.accept(1);
+  await x.propose(2, 'Spinach and crayfish');
+  assert.equal(x.store.get(x.users.customer.user, x.id).approvedQuoteId, null);
+  assert.equal(await x.chef.getByRole('button', { name: 'Start approved preparation', exact: true }).count(), 0);
+  await x.accept(2);
+  await x.customer.getByRole('button', { name: 'Request these meals again', exact: true }).click();
+  assert.equal(await x.customer.locator('#date').inputValue(), ''); assert.equal(await x.customer.locator('#time').inputValue(), '');
+  assert.equal(await x.customer.locator('#ingredients').inputValue(), 'Spinach and crayfish');
+  await x.customer.locator('#date').fill('2099-12-12'); await x.customer.locator('#time').fill('14:00');
+  await x.customer.getByRole('button', { name: 'Review request', exact: true }).click();
+  await x.customer.getByRole('button', { name: 'Submit request to operator', exact: true }).click();
+  await x.customer.getByText('Submitted to the service. Request ID:', { exact: false }).waitFor();
+  const requests = x.store.list(x.users.customer.user); assert.equal(requests.length, 2);
+  const repeated = requests.find(r => r.id !== x.id);
+  assert.equal(repeated.status, 'submitted'); assert.equal(repeated.approvedQuoteId, null); assert.equal(repeated.quotes.length, 0);
+});
+test('an expired quote approval is rejected in the browser without a success state', async t => {
+  const x = await quoteSetup(t); await x.propose(1); await x.refresh(x.customer);
+  const expiry = x.store.get(x.users.customer.user, x.id).quotes[0].expiresAt;
+  x.store.clock = () => expiry + 1000;
+  await x.customer.getByRole('checkbox', { name: /I approve this exact menu/ }).check();
+  await x.customer.getByRole('button', { name: 'Approve quote version 1', exact: true }).click();
+  await x.customer.getByText('The quote has expired. Ask the chef for a new quote.', { exact: true }).waitFor();
+  assert.equal(x.store.get(x.users.customer.user, x.id).status, 'quoted');
+  assert.equal(x.store.get(x.users.customer.user, x.id).approvedQuoteId, null);
 });

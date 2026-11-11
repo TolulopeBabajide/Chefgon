@@ -7,7 +7,7 @@ const { randomUUID } = require('node:crypto');
 const http = require('node:http');
 const { Store } = require('../server/store.cjs');
 const { createServer } = require('../server/http.cjs');
-const valid = () => ({ mode: 'home', chef: 'Chef Ore', service: 'Private Dining', date: '2099-11-11', time: '14:00', quantity: '2', area: 'Lekki', addr: 'Private address', notes: 'Private allergy notes', name: 'Test customer', phone: '08012345678' });
+const valid = () => ({ mode: 'home', chef: 'Chef Ore', service: 'Private Dining', date: '2099-11-11', time: '14:00', quantity: '2', area: 'Lekki', addr: 'Private address', notes: 'Private allergy notes', name: 'Test customer', phone: '08012345678', dishes: 'Efo riro and chicken', ingredients: 'Spinach', exclusions: 'Less oil', allergies: 'Peanuts', budget: '50000.00', currency: 'NGN' });
 async function setup(t, options = {}) {
   const store = new Store(':memory:', options.clock);
   const accounts = Object.fromEntries(['customer', 'other', 'operator', 'chef', 'otherChef'].map(name => [name, store.provision(name, name === 'other' ? 'customer' : name === 'otherChef' ? 'chef' : name)]));

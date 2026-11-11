@@ -8,6 +8,10 @@ Run `npm start` with Node 22.13 or later and open `http://127.0.0.1:8000`. This 
 
 See [backend architecture, API, access provisioning, retention and deployment limits](docs/backend.md). There are no default accounts. No paid infrastructure or production deployment has been provisioned. SQLite requires persistent disk; this backend must not be placed on an ephemeral serverless filesystem.
 
+## Personalised meals and quote approval
+
+Requests include dishes, ingredients, exclusions, a separate allergy disclosure, quantity and NGN budget. Assigned chefs propose versioned, itemised quotes; customers explicitly approve the exact menu, total and handling statement. A revision clears current approval, and preparation requires the latest accepted version. Repeat ordering clears timing and requires a new quote/approval. See [the quote workflow and acceptance criteria](docs/quotes.md).
+
 ## Current flow
 
 1. Choose a cooking mode and compatible service.
@@ -58,4 +62,4 @@ Each issue contains acceptance criteria, dependencies and test cases:
 - [#6 Chef verification, availability and fulfilment](https://github.com/TolulopeBabajide/Chefgon/issues/6)
 - [#7 Regression tests and CI](https://github.com/TolulopeBabajide/Chefgon/issues/7)
 
-See [the manual acceptance checklist](docs/acceptance.md). Shared bookings and invite-only roles are implemented in the pilot backend; public onboarding, structured personalised meal specifications, quotes, payments, verified chef capacity, delivery integration and London support remain future work. The backend revalidates requests and permissions independently of the browser.
+See [the manual acceptance checklist](docs/acceptance.md) and [quote acceptance criteria](docs/quotes.md). Shared bookings, invite-only roles and versioned personalised quotes/approval are implemented in the pilot backend. Public onboarding, payments, verified chef capacity, delivery/completion/cancellation integration and London support remain future work. The backend revalidates requests and permissions independently of the browser.
