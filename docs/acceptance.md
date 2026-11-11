@@ -79,3 +79,17 @@ Acceptance criteria implemented in this follow-up:
 - Successful revalidation and sign-out clear error associations and invalid states. All personalised booking fields and both mode radios have programmatic labels at mobile width.
 
 Four additional browser scenarios exercise these behaviours on the actual static and shared pages. Native radio arrow keys, Enter, Tab, back navigation and error-link activation are covered. Automated checks verify DOM semantics and browser focus; actual screen-reader speech, physical-device keyboards and complete accessibility conformance still require manual testing. No live messages are sent.
+
+
+## Full interface redesign
+
+- [ ] Check the dashboard, chef discovery, request editor/review and order workspace on desktop and 375px mobile. No clipped controls or horizontal page scrolling.
+- [ ] Meal inspiration prefills dishes only, leaves scheduling and budget to the customer, and never submits or confirms an order.
+- [ ] Chef search/mode filters and request search/status filters display matching accessible records, announce zero results and clear correctly.
+- [ ] Customer, chef and operator dashboard counts derive only from their current, most recent 100 accessible requests. Sign-out clears names, counts, filter queries and cards.
+- [ ] Complete customer request → operator assignment → chef quote → explicit customer approval → preparation/fulfilment → completed-order rating using the redesigned pages.
+- [ ] Keep every existing validation, retry, role/privacy and keyboard-focus safeguard. The progress rail reflects recorded status; cancelled, declined and blocked work has no invented completed progress.
+- [ ] Load CSS and local SVG illustration through the strict static allowlist with correct MIME types. No remote font/image dependency or expanded CSP.
+- [ ] Check real-device readability and screen-reader output. London, food shipping, payments, courier integration and public registration remain future work, not available actions.
+
+Automated coverage adds local asset checks and browser cases for meal inspiration, search, responsive pages, dashboard role guidance, filters and sign-out cleanup. Static preview is for visual/demo interactions; the complete workflow requires `npm start` and privately provisioned test accounts.

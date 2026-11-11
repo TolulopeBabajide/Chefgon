@@ -3,59 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>CHEFgo</title>
-<style>
-:root{--bg:#fbf7f2;--card:#fff;--ink:#241c15;--mut:#7a6a5c;--acc:#c2410c;--gold:#f59e0b;--line:#eadfd2;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17120e;--card:#221b15;--ink:#f6ede3;--mut:#b8a898;--line:#3a2f26;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#17120e;--card:#221b15;--ink:#f6ede3;--mut:#b8a898;--line:#3a2f26;color-scheme:dark}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.logo{font-weight:800;font-size:22px;letter-spacing:-.5px}.logo b{color:var(--acc)}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav button{background:none;border:0;color:var(--mut);font:600 14px inherit;font-family:inherit;padding:8px 10px;border-radius:999px;cursor:pointer}
-nav button.on{background:var(--acc);color:#fff}
-main{max-width:720px;margin:0 auto;padding:16px}
-h1{font-size:34px;line-height:1.1;margin:12px 0}h2{font-size:22px;margin:24px 0 10px}
-.mut{color:var(--mut)}
-.btn{display:inline-block;background:var(--acc);color:#fff;border:0;padding:14px 22px;border-radius:999px;font:700 16px inherit;font-family:inherit;cursor:pointer;text-decoration:none}
-.btn.alt{background:none;color:var(--acc);border:2px solid var(--acc)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:10px 0}
-.price{display:inline-block;background:var(--gold);color:#241c15;font-weight:700;font-size:13px;padding:3px 10px;border-radius:999px}
-.grid{display:grid;gap:10px}
-.chef{display:flex;gap:14px;align-items:center}
-.av{font-size:38px;background:var(--line);border-radius:16px;width:64px;height:64px;display:flex;align-items:center;justify-content:center;flex:none}
-label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
-input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:16px inherit;font-family:inherit}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.seg label{margin:0;border:2px solid var(--line);border-radius:14px;padding:12px;text-align:center;cursor:pointer}
-.seg input{width:auto;margin-right:6px}.seg input:checked+span{color:var(--acc)}
-.seg label:has(input:checked){border-color:var(--acc)}
-.ok{border-color:var(--acc)}
-.tag{font-size:12px;color:var(--mut)}
-.wide{overflow-x:auto}
-fieldset{border:0;padding:0;margin:0}legend{font-weight:600;margin:12px 0 4px}
-[hidden]{display:none!important}.error{color:var(--acc);font-weight:600}
-[aria-invalid="true"]{outline:2px solid var(--acc)}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-.skip-link{position:fixed;top:8px;left:8px;z-index:20;transform:translateY(-200%);background:var(--card);color:var(--ink);padding:12px;border:2px solid var(--acc);border-radius:8px}
-.skip-link:focus{transform:translateY(0)}
-h1:focus,h2:focus,main:focus{outline:3px solid var(--gold);outline-offset:3px}
-.review{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
-.btn:disabled{opacity:.65;cursor:not-allowed}
-@media(max-width:440px){header{align-items:flex-start;flex-direction:column}h1{font-size:30px}.chef{flex-wrap:wrap}}
-footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
-</style>
+<title>CHEFgo — Your taste. Your chef.</title>
+<meta name="description" content="Personalised meals from local chefs in Lagos. Build your meal request, agree a menu and follow your order.">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="skip-link" href="#mainContent">Skip to main content</a>
 <header>
-<div class="logo">CHEF<b>go</b></div>
+<a href="#home" class="logo" aria-label="CHEFgo home"><span class="brand-mark" aria-hidden="true">c<span>•</span></span>chef<span>go</span><small>GOOD FOOD. YOUR WAY.</small></a><p class="nav-caption">YOUR TABLE</p>
 <nav id="nav" aria-label="Main navigation"></nav>
+<div class="sidebar-bottom"><div class="local-badge"><span class="live-dot"></span> Made for Lagos</div><p>A little more you.<br>A lot more delicious.</p><a href="#howItWorks" id="howLink">How CHEFgo works ↗</a><span class="sidebar-version">LOCAL MEALS · PERSONAL TOUCH</span></div>
 </header>
 <main id="mainContent" tabindex="-1">
+<div class="workspace-bar"><div><span class="eyebrow">YOUR LOCAL FOOD COMMUNITY</span><p><span class="location-pin" aria-hidden="true">⌖</span> Lagos, Nigeria <span class="pilot-pill">Pilot</span></p></div><div class="workspace-user"><span id="roleBadge">Explore CHEFgo</span><span id="userAvatar" class="avatar-small" aria-hidden="true">C</span></div></div>
 <p class="card tag" id="demoNotice">Demo: chefs and prices are samples. Requests require an operator to confirm availability, ingredients and price.</p>
 <p id="storageNotice" class="card error" role="status" hidden></p>
 <section id="account" class="card" hidden aria-labelledby="accountTitle">
@@ -65,49 +25,57 @@ footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
 <p id="accountStatus" role="status"></p>
 </section>
 <section id="home">
-<h1>Hire a private chef in Lagos.</h1>
-<p class="mut">Restaurant-quality meals, cooked in your kitchen or delivered to your door. Book in a few taps.</p>
-<p><button class="btn" data-go="book">Book a Chef</button> <button class="btn alt" data-go="chefs">Meet the chefs</button></p>
-<h2>Our services</h2>
-<div class="grid" id="svc"></div>
-<p class="tag">Prices shown are sample prices for the demo.</p>
+<div class="page-intro"><div><p class="eyebrow">A SEAT AT YOUR OWN TABLE</p><h1 id="welcomeHeading">Good food. Your way.</h1><p id="welcomeText" class="mut">The meals you love, made just for you by a local chef.</p></div><span class="greeting-mark" aria-hidden="true">✳</span></div>
+<div class="hero"><div class="hero-copy"><span class="hero-kicker">PERSONALISED, NEVER ORDINARY</span><h2>Your cravings.<br>Your ingredients.<br><em>Your kind of chef.</em></h2><p>From a comforting bowl of jollof to a dinner worth slowing down for. Tell us what you have in mind.</p><button class="btn" data-go="book">Build my meal <span aria-hidden="true">↗</span></button><span class="hero-note">Made locally. Agreed with you.</span></div><div class="hero-art"><img src="meal-art.svg" alt="Illustrated plate of jollof rice, vegetables and grilled chicken" width="540" height="460"><span class="floating-note"><span aria-hidden="true">✦</span> A personal touch<br><small>in every plate</small></span></div></div>
+<div class="dashboard-stats" id="dashboardStats" hidden><div><span class="stat-icon">◷</span><div><strong id="activeCount">0</strong><span>Active requests</span></div></div><div><span class="stat-icon">▤</span><div><strong id="quoteCount">0</strong><span>Awaiting agreement</span></div></div><div><span class="stat-icon">✓</span><div><strong id="completeCount">0</strong><span>Completed orders</span></div></div></div>
+<div id="roleNext" class="role-next" hidden><div><p class="eyebrow" id="roleNextTitle">YOUR NEXT STEP</p><p id="roleNextText"></p></div><button class="btn alt" id="roleNextButton" data-go="requests">Open workspace ↗</button></div>
+<div class="section-heading"><div><p class="eyebrow">A LITTLE INSPIRATION</p><h2>What are you in the mood for?</h2></div><span class="mut small">Ideas to make your own</span></div>
+<div class="meal-grid" id="mealIdeas">
+<article class="meal-card"><div class="meal-picture rice"><img src="meal-art.svg" alt="" width="300" height="220"><span>NIGERIAN FAVOURITES</span></div><div class="meal-copy"><h3>Comfort, with a kick</h3><p>Jollof rice, grilled chicken & a little extra spice.</p><button class="text-button" data-meal="Jollof rice and grilled chicken">Make it mine <span aria-hidden="true">↗</span></button></div></article>
+<article class="meal-card"><div class="meal-picture greens"><img src="meal-art.svg" alt="" width="300" height="220"><span>FEEL-GOOD FOOD</span></div><div class="meal-copy"><h3>A fresher kind of bowl</h3><p>Seasonal vegetables, grains & your choice of protein.</p><button class="text-button" data-meal="Vegetable and grain bowl">Make it mine <span aria-hidden="true">↗</span></button></div></article>
+<article class="meal-card"><div class="meal-picture dinner"><img src="meal-art.svg" alt="" width="300" height="220"><span>SOMETHING SPECIAL</span></div><div class="meal-copy"><h3>Bring everyone together</h3><p>A chef-prepared menu for a memorable evening.</p><button class="text-button" data-meal="A personalised dinner menu">Make it mine <span aria-hidden="true">↗</span></button></div></article>
+</div>
+<div class="section-heading"><div><p class="eyebrow">AT HOME OR AT YOUR DOOR</p><h2>There’s a chef for that.</h2></div><button class="text-button" data-go="chefs">Meet the chefs ↗</button></div>
+<div class="grid service-grid" id="svc"></div><p class="tag">Prices shown are sample prices for the demo. Your chef will propose a complete quote.</p>
+<div class="how-it-works" id="howItWorks"><div><p class="eyebrow">FROM IDEA TO YOUR TABLE</p><h2>A meal that starts with you.</h2><p class="mut">Personalisation should feel simple.</p></div><ol><li><span>01</span><div><h3>Tell us your taste</h3><p>Share dishes, ingredients, timing and budget.</p></div></li><li><span>02</span><div><h3>Agree the details</h3><p>Your chef proposes a menu and full price. You approve the exact version.</p></div></li><li><span>03</span><div><h3>Enjoy your own kind of meal</h3><p>Follow progress, then share a completed-order rating.</p></div></li></ol></div>
+<div class="coming-later"><span class="eyebrow">ON THE HORIZON</span><p>London meals & diaspora food sourcing</p><span class="mut">Future plans. Local requests currently support Lagos only.</span></div>
 </section>
 
 <section id="chefs" hidden>
-<h2 id="chefHeading">Sample chef profiles</h2><p id="chefHelp" class="mut">Illustrative profiles, not verified or bookable availability.</p>
+<div class="page-intro"><div><p class="eyebrow">PEOPLE BEHIND YOUR PLATE</p><h2 id="chefHeading">Sample chef profiles</h2></div><span class="greeting-mark" aria-hidden="true">✳</span></div><p id="chefHelp" class="mut">Illustrative profiles, not verified or bookable availability.</p>
 <button id="refreshProfiles" class="btn alt" type="button" hidden>Refresh chef profiles</button><p id="profilesStatus" role="status"></p>
-<div class="grid" id="chefList"></div>
+<div class="filter-bar"><div class="search-field"><label for="chefSearch">Find a chef</label><input id="chefSearch" type="search" placeholder="Search names, areas or specialties"></div><div><label for="chefModeFilter">Cooking style</label><select id="chefModeFilter"><option value="all">All cooking styles</option><option value="home">Cook at home</option><option value="deliver">Cook and deliver</option></select></div></div><p id="chefFilterStatus" role="status" class="tag"></p><div class="grid" id="chefList"></div>
 </section>
 
 <section id="book" hidden>
-<h2>Book a chef</h2>
+<div class="page-intro"><div><p class="eyebrow">MADE TO YOUR TASTE</p><h2>Book a chef</h2><p class="mut">Your perfect meal starts with a few details.</p></div></div><ol class="request-steps" aria-label="Request journey"><li class="current">01 <span>Your request</span></li><li>02 <span>Review details</span></li><li>03 <span>Chef agreement</span></li></ol>
 <p class="mut" id="privacyNotice">Your details stay in this page’s memory; this app does not save them in browser storage. If you continue to WhatsApp, you share the reviewed details with the operator. No booking is confirmed here.</p>
 <p class="tag">All dates and times are in Lagos (UTC+01:00). Chef availability must be confirmed.</p>
 <div id="formErrors" class="card error" role="alert" tabindex="-1" hidden></div>
 <form id="f" novalidate aria-describedby="privacyNotice">
-<fieldset><legend>How should it work?</legend>
+<fieldset class="form-panel"><legend>01 · The occasion</legend><p class="mut">How should it work?</p>
 <div class="seg">
 <label><input type="radio" id="modeHome" name="mode" value="home" checked><span>Cook at my home</span></label>
 <label><input type="radio" id="modeDeliver" name="mode" value="deliver"><span>Cook and deliver</span></label>
-</div></fieldset>
+</div>
 <label for="chef">Chef</label><select id="chef"></select>
 <label for="service">Service</label><select id="service"></select>
 <label for="date">Date (Lagos)</label><input type="date" id="date" required>
 <label id="tl" for="time">Time (Lagos)</label><input type="time" id="time" required>
 <label id="quantityLabel" for="quantity">Number of guests</label><input type="number" id="quantity" min="1" max="100" step="1" value="2" required>
-<label for="dishes">Requested dishes</label><textarea id="dishes" rows="2" maxlength="1000" required></textarea>
+</fieldset><fieldset class="form-panel"><legend>02 · Your kind of meal</legend><p class="mut">Be as specific as you like. A chef will discuss the details with you.</p><label for="dishes">Requested dishes</label><textarea id="dishes" rows="2" maxlength="1000" required></textarea>
 <label for="ingredients">Preferred ingredients</label><textarea id="ingredients" rows="2" maxlength="1000"></textarea>
 <label for="exclusions">Ingredient exclusions and preferences</label><textarea id="exclusions" rows="2" maxlength="1000"></textarea>
 <label for="allergies">Allergies to discuss with the chef</label><textarea id="allergies" rows="2" maxlength="1000" aria-describedby="allergyHelp"></textarea>
 <p class="tag">Use “None known” if appropriate, or leave undisclosed and discuss before accepting a quote. Ingredient preferences are separate from allergy handling.</p>
 <label for="budget">Budget for the complete order</label><input id="budget" inputmode="decimal" maxlength="20" placeholder="e.g. 25000.00" required>
 <label for="currency">Currency</label><select id="currency"><option value="NGN">NGN — Nigerian naira</option></select>
-<label for="area">Area in Lagos</label><select id="area"></select>
+</fieldset><fieldset class="form-panel"><legend>03 · Where to find you</legend><label for="area">Area in Lagos</label><select id="area"></select>
 <label id="al" for="addr">Kitchen address</label><input maxlength="300" id="addr" placeholder="Street and landmark" required>
 <label for="notes">Additional menu notes</label><textarea id="notes" rows="3" maxlength="2000" aria-describedby="allergyHelp"></textarea><p class="tag" id="allergyHelp">Mention allergies in the dedicated field. A chef must discuss safe handling and limitations; exclusions alone do not guarantee this.</p>
 <label for="name">Your name</label><input id="name" maxlength="100" autocomplete="name" required>
 <label for="phone">Phone / WhatsApp</label><input id="phone" type="tel" maxlength="30" autocomplete="tel" required>
-<p><button class="btn" type="submit">Review request</button></p>
+</fieldset><div class="form-actions"><p class="tag">You’ll review everything before sharing.<br>No payment is taken here.</p><button class="btn" type="submit">Review request</button></div>
 </form>
 <section id="done" class="card ok" aria-labelledby="reviewTitle" hidden>
 <h2 id="reviewTitle" tabindex="-1">Review your request — not sent</h2>
@@ -123,15 +91,15 @@ footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
 </section>
 
 <section id="requests" hidden aria-labelledby="requestsTitle">
-<h2 id="requestsTitle">Shared requests</h2>
+<div class="page-intro"><div><p class="eyebrow">FROM YOUR KITCHEN TO YOUR TABLE</p><h2 id="requestsTitle">Shared requests</h2><p id="requestRoleHelp" class="mut">Your meals, quotes and progress in one place.</p></div></div>
 <p class="mut">Submitted means received by the service, not accepted by a chef. Availability, ingredients and price still require confirmation.</p>
 <button id="refreshRequests" class="btn alt" type="button">Refresh requests</button>
-<p id="requestsStatus" role="status"></p><div id="sharedRequests"></div>
+<div class="filter-bar"><div class="search-field"><label for="requestSearch">Search requests</label><input id="requestSearch" type="search" placeholder="Search dish, area or request ID"></div><div><label for="requestFilter">Order status</label><select id="requestFilter"><option value="all">All requests</option><option value="active">Active</option><option value="quoted">Awaiting agreement</option><option value="completed">Completed</option><option value="blocked">Needs resolution</option><option value="closed">Cancelled or declined</option></select></div></div><p id="requestsStatus" role="status"></p><p id="requestFilterStatus" role="status" class="tag"></p><div id="requestsEmpty" class="empty-state" hidden><span aria-hidden="true">♧</span><h3>A fresh start for your table.</h3><p>No requests yet. Tell us what you’re craving and start a conversation with a chef.</p><button class="btn" data-go="book">Create a meal request ↗</button></div><div id="sharedRequests"></div>
 </section>
 
 
 </main>
-<footer>CHEFgo &middot; Lagos &middot; demo version</footer>
+<footer><span class="logo-word">chef<span>go</span></span><span>Good food. A personal touch.</span><span>Lagos, Nigeria · Pilot</span></footer>
 
 <script src="config.js"></script>
 <script src="booking.js"></script>

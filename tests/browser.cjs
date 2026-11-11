@@ -13,7 +13,7 @@ before(async () => {
     if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
     fs.readFile(file, (error, bytes) => {
       if (error) { res.writeHead(404).end(); return; }
-      res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : 'text/html'); res.end(bytes);
+      res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html'); res.end(bytes);
     });
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -197,4 +197,40 @@ test('choosing a sample chef keeps focus on the chef control after hash navigati
   assert.equal(await p.locator('#book').isVisible(), true);
   assert.equal(new URL(p.url()).hash, '#book');
   assert.equal(await p.locator('main').evaluate(el => el === document.activeElement), true);
+});
+
+test('redesigned dashboard inspiration prefills only a dish and retains review safeguards', async t => {
+  const p = await pageFor(t); await p.goto(base);
+  assert.equal(await p.locator('#dashboardStats').isVisible(), false);
+  assert.equal(await p.locator('.hero-art img').evaluate(el => el.complete && el.naturalWidth > 0), true);
+  await p.locator('[data-meal="Jollof rice and grilled chicken"]').click();
+  assert.equal(await p.locator('#book').isVisible(), true);
+  assert.equal(await p.locator('#dishes').inputValue(), 'Jollof rice and grilled chicken');
+  assert.equal(await p.locator('#dishes').evaluate(el => el === document.activeElement), true);
+  assert.equal(await p.locator('#done').isVisible(), false);
+  assert.equal(await p.locator('#date').inputValue(), '');
+  assert.equal(await p.locator('#budget').inputValue(), '');
+  await p.getByRole('button', { name: 'Review request', exact: true }).click();
+  assert.equal(await p.locator('#formErrors').isVisible(), true);
+});
+
+test('chef discovery filters show real matches and clear without changing profiles', async t => {
+  const p = await pageFor(t); await p.goto(base + '/#chefs');
+  await p.getByLabel('Find a chef', { exact: true }).fill('suya');
+  assert.equal(await p.locator('#chefList > :visible').count(), 1);
+  assert.match(await p.locator('#chefList > :visible').textContent(), /Tunde/);
+  await p.getByLabel('Find a chef', { exact: true }).fill('no-match');
+  assert.equal(await p.locator('#chefList > :visible').count(), 0);
+  assert.match(await p.locator('#chefFilterStatus').textContent(), /0 matching/);
+  await p.getByLabel('Find a chef', { exact: true }).fill('');
+  assert.equal(await p.locator('#chefList > :visible').count(), 4);
+});
+
+test('all redesigned pages fit a small mobile viewport', async t => {
+  const p = await pageFor(t, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  await p.goto(base);
+  for (const view of ['Home', 'Chefs', 'Book']) {
+    await p.getByRole('button', { name: view, exact: true }).click();
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, view);
+  }
 });

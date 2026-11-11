@@ -280,3 +280,41 @@ test('shared requests navigation focuses its heading and sign-out removes bookin
   assert.equal(await p.locator('[aria-invalid]').count(), 0);
   assert.equal(await p.locator('[aria-describedby*="booking-error-"]').count(), 0);
 });
+
+test('dashboard and request filters use only the signed-in account data and clear on sign-out', async t => {
+  const x = await setup(t); const p = await x.page('customer'); await prepare(p);
+  await p.getByRole('button', { name: 'Submit request to operator', exact: true }).click();
+  await p.getByText('Submitted to the service. Request ID:', { exact: false }).waitFor();
+  await p.getByRole('button', { name: 'Home', exact: true }).click();
+  await p.waitForFunction(() => document.getElementById('activeCount').textContent === '1');
+  assert.equal(await p.locator('#activeCount').textContent(), '1');
+  assert.equal(await p.locator('#quoteCount').textContent(), '0');
+  assert.match(await p.locator('#welcomeHeading').textContent(), /customer/);
+  await p.getByRole('button', { name: 'Requests', exact: true }).click();
+  await p.getByLabel('Order status', { exact: true }).selectOption('completed');
+  assert.equal(await p.locator('#sharedRequests > :visible').count(), 0);
+  await p.getByLabel('Order status', { exact: true }).selectOption('active');
+  assert.equal(await p.locator('#sharedRequests > :visible').count(), 1);
+  await p.getByLabel('Search requests', { exact: true }).fill('no-match');
+  assert.equal(await p.locator('#sharedRequests > :visible').count(), 0);
+  await p.getByLabel('Search requests', { exact: true }).fill('Efo');
+  assert.equal(await p.locator('#sharedRequests > :visible').count(), 1);
+  await p.getByRole('button', { name: 'Sign out', exact: true }).click();
+  assert.equal(await p.locator('#activeCount').textContent(), '0');
+  assert.equal(await p.locator('#requestSearch').inputValue(), '');
+  assert.equal(await p.locator('#requestFilter').inputValue(), 'all');
+  assert.equal(await p.locator('#dashboardStats').isVisible(), false);
+  assert.equal(await p.locator('#welcomeHeading').textContent(), 'Good food. Your way.');
+});
+
+test('chef and operator dashboards offer their authorised workspace without fake orders', async t => {
+  const x = await setup(t);
+  for (const role of ['chef', 'operator']) {
+    const p = await x.page(role);
+    await p.getByRole('button', { name: 'Home', exact: true }).click();
+    assert.match(await p.locator('#roleBadge').textContent(), new RegExp(role, 'i'));
+    assert.equal(await p.locator('#activeCount').textContent(), '0');
+    await p.locator('#roleNextButton').click();
+    assert.equal(await p.locator(role === 'chef' ? '#chefs' : '#requests').isVisible(), true);
+  }
+});
