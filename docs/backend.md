@@ -84,3 +84,7 @@ Before any real pilot: identify the operator/data owner; provision accounts priv
 ## Chef operations extension
 
 Schema v3 adds operator-reviewed profiles, service/availability settings, transactional capacity reservations, guarded fulfilment transitions and completed-order ratings. See [fulfilment.md](fulfilment.md) for routes, role rules, migration/retention and manual operating gates. Registration does not verify a chef, and no real-world kitchen or courier checks are automated.
+
+## Pilot operations extension
+
+The supported startup command now owns a service lock for its database; the management CLI holds a separate writer lock. Offline restore requires both, validates private snapshots/manifests, preserves an existing healthy target in a recovery snapshot and revokes stale credentials/holds active work. Read-only preflight and separate health probes do not certify production readiness. See [pilot-operations.md](pilot-operations.md) for the synthetic rehearsal, backup/restore, stale-lock handling and host scheduling. No cloud deployment or scheduled host job is installed.

@@ -16,10 +16,14 @@ async function body(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
   catch { throw new ApiError(400, 'Invalid JSON.'); }
 }
-function createServer({ store, origin, root = path.resolve(__dirname, '..'), rateLimit = 240 }) {
+function validateOrigin(origin) {
   const url = new URL(origin);
   if (url.origin !== origin || url.username || url.password || (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) throw new Error('Use an exact HTTPS origin (HTTP is allowed on loopback only).');
   if (url.port === '0' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) throw new Error('Ephemeral origins require loopback.');
+  return url;
+}
+function createServer({ store, origin, root = path.resolve(__dirname, '..'), rateLimit = 240 }) {
+  const url = validateOrigin(origin);
   const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -32,6 +36,17 @@ function createServer({ store, origin, root = path.resolve(__dirname, '..'), rat
       if (expected.port === '0') expected.port = String(server.address().port);
       if (req.headers.host !== expected.host || (req.headers.origin && req.headers.origin !== expected.origin)) throw new ApiError(403, 'Origin not allowed.');
       const pathname = new URL(req.url, origin).pathname;
+      if (pathname === '/health/live' || pathname === '/health/ready') {
+        if (req.method !== 'GET') throw new ApiError(405, 'Method not allowed.');
+        if (pathname === '/health/live') { json(200, { status: 'ok' }); return; }
+        try {
+          const version = store.db.prepare('PRAGMA user_version').get().user_version;
+          const present = store.db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table' AND name IN ('users','credentials','requests','quotes','chef_profiles','availability','reservations','reviews','audit')").get().n;
+          if (version !== 3 || present !== 9) throw new Error('Not ready');
+          json(200, { status: 'ready' });
+        } catch { json(503, { status: 'unavailable' }); }
+        return;
+      }
       if (!pathname.startsWith('/api/')) {
         if (req.method !== 'GET') throw new ApiError(405, 'Method not allowed.');
         const filename = pathname === '/' ? 'index.html' : pathname.slice(1);
@@ -105,4 +120,4 @@ function createServer({ store, origin, root = path.resolve(__dirname, '..'), rat
   server.headersTimeout = 10000;
   return server;
 }
-module.exports = { createServer };
+module.exports = { createServer, validateOrigin };
