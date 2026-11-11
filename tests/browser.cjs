@@ -151,7 +151,7 @@ test('keyboard navigation reaches destination headings without replacing control
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => document.activeElement === document.querySelector('#book h2'));
   await p.waitForTimeout(50); // A queued hashchange must not replace/steal the chosen focus.
-  assert.equal(await p.locator('#book h2').evaluate(el => el === document.activeElement), true);
+  assert.equal(await p.getByRole('heading', { name: 'Book a chef', exact: true }).evaluate(el => el === document.activeElement), true);
   assert.equal(await p.locator('#nav [aria-current="page"]').textContent(), 'Book');
   await p.keyboard.press('Tab');
   assert.equal(await p.locator('#modeHome').evaluate(el => el === document.activeElement), true);
