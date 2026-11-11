@@ -132,10 +132,69 @@ test('mobile page fits viewport and fields have usable labels', async t => {
   const p = await pageFor(t, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   await fill(p);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  for (const id of ['chef', 'service', 'date', 'time', 'quantity', 'area', 'addr', 'notes', 'name', 'phone']) {
+  for (const id of ['modeHome', 'modeDeliver', 'chef', 'service', 'date', 'time', 'quantity', 'dishes', 'ingredients', 'exclusions', 'allergies', 'budget', 'currency', 'area', 'addr', 'notes', 'name', 'phone']) {
     assert.equal(await p.locator('#' + id).evaluate(el => el.labels.length > 0), true, id);
   }
   await p.getByLabel('Cook and deliver', { exact: true }).focus();
   await p.keyboard.press('Space');
   assert.equal(await p.locator('#modeDeliver').isChecked(), true);
+});
+
+test('keyboard navigation reaches destination headings without replacing controls or losing focus', async t => {
+  const p = await pageFor(t); await p.goto(base);
+  await p.keyboard.press('Tab');
+  assert.equal(await p.getByRole('link', { name: 'Skip to main content' }).evaluate(el => el === document.activeElement), true);
+  await p.keyboard.press('Enter');
+  assert.equal(await p.locator('main').evaluate(el => el === document.activeElement), true);
+  assert.equal(new URL(p.url()).hash, '');
+  await p.getByRole('button', { name: 'Book', exact: true }).focus();
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.activeElement === document.querySelector('#book h2'));
+  await p.waitForTimeout(50); // A queued hashchange must not replace/steal the chosen focus.
+  assert.equal(await p.getByRole('heading', { name: 'Book a chef', exact: true }).evaluate(el => el === document.activeElement), true);
+  assert.equal(await p.locator('#nav [aria-current="page"]').textContent(), 'Book');
+  await p.keyboard.press('Tab');
+  assert.equal(await p.locator('#modeHome').evaluate(el => el === document.activeElement), true);
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await p.locator('#modeDeliver').isChecked(), true);
+  assert.equal(await p.locator('#service').inputValue(), 'Cook & Deliver');
+  await p.evaluate(() => { window.previousNavButton = document.querySelector('#nav [data-go="book"]'); location.hash = 'chefs'; });
+  await p.waitForFunction(() => document.activeElement === document.querySelector('#chefs h2'));
+  assert.equal(await p.evaluate(() => window.previousNavButton === document.querySelector('#nav [data-go="book"]')), true);
+  await p.goBack();
+  await p.waitForFunction(() => document.activeElement === document.querySelector('#book h2'));
+});
+
+test('validation errors describe their controls, preserve help, and clear cleanly after correction', async t => {
+  const p = await pageFor(t); await fill(p);
+  await p.locator('#date').fill('2020-01-01');
+  await p.locator('#quantity').fill('0');
+  await p.locator('#allergies').evaluate(el => { el.value = 'a'.repeat(1001); });
+  await p.getByRole('button', { name: 'Review request', exact: true }).click();
+  assert.equal(await p.locator('#formErrors').getAttribute('role'), 'alert');
+  assert.equal(await p.locator('#date').getAttribute('aria-invalid'), 'true');
+  assert.equal(await p.locator('#date').getAttribute('aria-describedby'), 'booking-error-date');
+  assert.match(await p.locator('#booking-error-date').textContent(), /future/);
+  assert.equal(await p.locator('#allergies').getAttribute('aria-describedby'), 'allergyHelp booking-error-allergies');
+  await p.locator('#booking-error-quantity a').focus(); await p.keyboard.press('Enter');
+  assert.equal(await p.locator('#quantity').evaluate(el => el === document.activeElement), true);
+  assert.equal(new URL(p.url()).hash, '#book');
+  await p.locator('#date').fill('2099-11-11'); await p.locator('#quantity').fill('2'); await p.locator('#allergies').fill('Peanuts');
+  await p.getByRole('button', { name: 'Review request', exact: true }).click();
+  assert.equal(await p.locator('#formErrors').isVisible(), false);
+  assert.equal(await p.locator('[aria-invalid]').count(), 0);
+  assert.equal(await p.locator('#date').getAttribute('aria-describedby'), null);
+  assert.equal(await p.locator('#allergies').getAttribute('aria-describedby'), 'allergyHelp');
+  assert.equal(await p.locator('#reviewTitle').evaluate(el => el === document.activeElement), true);
+});
+
+test('choosing a sample chef keeps focus on the chef control after hash navigation', async t => {
+  const p = await pageFor(t); await p.goto(base + '/#chefs');
+  await p.getByRole('button', { name: 'Request this chef', exact: true }).first().click();
+  await p.waitForTimeout(50);
+  assert.equal(await p.locator('#chef').evaluate(el => el === document.activeElement), true);
+  await p.getByRole('link', { name: 'Skip to main content' }).focus(); await p.keyboard.press('Enter');
+  assert.equal(await p.locator('#book').isVisible(), true);
+  assert.equal(new URL(p.url()).hash, '#book');
+  assert.equal(await p.locator('main').evaluate(el => el === document.activeElement), true);
 });

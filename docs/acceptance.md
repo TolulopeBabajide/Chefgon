@@ -67,3 +67,15 @@ The application checks, role rules, capacity-window semantics, migration and hum
 - [ ] Verify operator re-keying, order reconciliation, real-device testing, encrypted persistent storage and actual host schedules before real pilot access.
 
 Commands and detailed limits: [pilot-operations.md](pilot-operations.md). Passing technical tests remains separate from human acceptance.
+
+
+## Keyboard navigation and validation follow-up (#2, #7)
+
+Acceptance criteria implemented in this follow-up:
+
+- A visible-on-focus skip link reaches the main landmark without changing the active view.
+- Navigation controls remain mounted. Changing views through keyboard activation, fragments or browser history focuses the destination heading; Tab then reaches its first interactive control. A queued hash event does not steal the focus explicitly placed on a chosen chef or repeat-order date.
+- Validation retains the alert summary and focus on the first invalid field. Each error is programmatically associated with its field using `aria-describedby`; existing allergy help stays associated. Summary links focus the relevant field without changing the active view.
+- Successful revalidation and sign-out clear error associations and invalid states. All personalised booking fields and both mode radios have programmatic labels at mobile width.
+
+Four additional browser scenarios exercise these behaviours on the actual static and shared pages. Native radio arrow keys, Enter, Tab, back navigation and error-link activation are covered. Automated checks verify DOM semantics and browser focus; actual screen-reader speech, physical-device keyboards and complete accessibility conformance still require manual testing. No live messages are sent.
