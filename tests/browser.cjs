@@ -34,6 +34,9 @@ async function fill(page) {
   await page.goto(base + '/#book');
   await page.locator('#date').fill('2099-11-11');
   await page.locator('#time').fill('14:00');
+  await page.locator('#dishes').fill('Efo riro and chicken');
+  await page.locator('#budget').fill('50000.00');
+  await page.locator('#allergies').fill('Peanuts');
   await page.locator('#addr').fill('10 Test Street');
   await page.locator('#name').fill('Test customer');
   await page.locator('#phone').fill('08012345678');

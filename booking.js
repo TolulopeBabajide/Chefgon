@@ -17,7 +17,14 @@
     { name: 'Chef Tunde', years: 5, specialty: 'Grills and suya', icon: '🔥' },
     { name: 'Chef Zainab', years: 6, specialty: 'Healthy meal prep', icon: '🥗' }
   ];
-  const LIMITS = { name: 100, addr: 300, phone: 30, notes: 2000 };
+  const LIMITS = { name: 100, addr: 300, phone: 30, notes: 2000, dishes: 1000, ingredients: 1000, exclusions: 1000, allergies: 1000, budget: 20 };
+  const FIELDS = ['mode', 'chef', 'service', 'date', 'time', 'quantity', 'area', 'addr', 'notes', 'name', 'phone', 'dishes', 'ingredients', 'exclusions', 'allergies', 'budget', 'currency'];
+  function money(value) {
+    if (typeof value !== 'string' || !/^\d{1,9}(?:\.\d{1,2})?$/.test(value)) return null;
+    const [whole, cents = ''] = value.split('.');
+    const amount = Number(whole) * 100 + Number(cents.padEnd(2, '0'));
+    return amount > 0 && amount <= 10000000000 ? amount : null;
+  }
   function servicesFor(mode) { return SERVICES.filter(s => s.mode === mode); }
   function lagosDate(now = new Date()) {
     return new Date(now.getTime() + 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -38,8 +45,7 @@
     return phone.startsWith('+') && /^[1-9]\d{7,14}$/.test(digits);
   }
   function validate(input, now = new Date()) {
-    const fields = ['mode', 'chef', 'service', 'date', 'time', 'quantity', 'area', 'addr', 'notes', 'name', 'phone'];
-    const value = Object.fromEntries(fields.map(k => [k, typeof input[k] === 'string' ? input[k].trim() : '']));
+    const value = Object.fromEntries(FIELDS.map(k => [k, typeof input[k] === 'string' ? input[k].trim() : '']));
     const errors = {};
     if (!['home', 'deliver'].includes(value.mode)) errors.mode = 'Choose how the chef should prepare your food.';
     if (value.chef && !CHEFS.some(c => c.name === value.chef)) errors.chef = 'Choose a listed chef or Any available chef.';
@@ -53,6 +59,9 @@
     if (!AREAS.includes(value.area)) errors.area = 'Choose a supported Lagos area.';
     if (!value.addr) errors.addr = 'Enter the kitchen or delivery address.';
     if (!value.name) errors.name = 'Enter your name.';
+    if (!value.dishes) errors.dishes = 'Describe the dishes you want prepared.';
+    if (money(value.budget) === null) errors.budget = 'Enter a positive budget in NGN, with at most two decimal places (maximum 100,000,000).';
+    if (value.currency !== 'NGN') errors.currency = 'This Lagos pilot accepts NGN budgets only.';
     if (!validPhone(value.phone)) errors.phone = 'Enter a Nigerian mobile number (08012345678) or international number (+447700900123).';
     for (const [key, limit] of Object.entries(LIMITS)) {
       if (value[key].length > limit) errors[key] = 'Use no more than ' + limit + ' characters.';
@@ -68,11 +77,16 @@
       'Date: ' + request.date,
       'Time: ' + request.time + ' (Africa/Lagos, UTC+01:00)',
       (request.mode === 'deliver' ? 'Portions: ' : 'Guests: ') + request.quantity,
+      'Requested dishes: ' + (request.dishes || 'Not specified'),
+      'Preferred ingredients: ' + (request.ingredients || 'Not specified'),
+      'Ingredient exclusions: ' + (request.exclusions || 'Not specified'),
+      'Allergies disclosed by customer: ' + (request.allergies || 'Not provided; discuss before quoting.'),
+      'Budget: ' + (request.budget ? request.currency + ' ' + request.budget : 'Not specified'),
       'Area: ' + request.area,
       (request.mode === 'deliver' ? 'Delivery address: ' : 'Kitchen address: ') + request.addr,
       'Name: ' + request.name,
       'Phone / WhatsApp: ' + request.phone,
-      'Allergies / menu notes: ' + (request.notes || 'Not provided; please discuss before agreeing the order.'),
+      'Additional menu notes: ' + (request.notes || 'Not provided; please discuss before agreeing the order.'),
       'Please confirm availability, ingredients and total price before preparation.'
     ].join('\n');
   }
@@ -90,5 +104,5 @@
     try { storage.removeItem('cg_reqs'); storage.removeItem('cg_chefs'); return true; }
     catch { return false; }
   }
-  return { AREAS, SERVICES, CHEFS, LIMITS, servicesFor, lagosDate, requestedTime, validPhone, validate, message, operatorNumber, whatsappUrl, clearLegacy };
+  return { AREAS, SERVICES, CHEFS, LIMITS, FIELDS, money, servicesFor, lagosDate, requestedTime, validPhone, validate, message, operatorNumber, whatsappUrl, clearLegacy };
 });

@@ -90,9 +90,16 @@ footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
 <label for="date">Date (Lagos)</label><input type="date" id="date" required>
 <label id="tl" for="time">Time (Lagos)</label><input type="time" id="time" required>
 <label id="quantityLabel" for="quantity">Number of guests</label><input type="number" id="quantity" min="1" max="100" step="1" value="2" required>
+<label for="dishes">Requested dishes</label><textarea id="dishes" rows="2" maxlength="1000" required></textarea>
+<label for="ingredients">Preferred ingredients</label><textarea id="ingredients" rows="2" maxlength="1000"></textarea>
+<label for="exclusions">Ingredient exclusions and preferences</label><textarea id="exclusions" rows="2" maxlength="1000"></textarea>
+<label for="allergies">Allergies to discuss with the chef</label><textarea id="allergies" rows="2" maxlength="1000" aria-describedby="allergyHelp"></textarea>
+<p class="tag">Use “None known” if appropriate, or leave undisclosed and discuss before accepting a quote. Ingredient preferences are separate from allergy handling.</p>
+<label for="budget">Budget for the complete order</label><input id="budget" inputmode="decimal" maxlength="20" placeholder="e.g. 25000.00" required>
+<label for="currency">Currency</label><select id="currency"><option value="NGN">NGN — Nigerian naira</option></select>
 <label for="area">Area in Lagos</label><select id="area"></select>
 <label id="al" for="addr">Kitchen address</label><input maxlength="300" id="addr" placeholder="Street and landmark" required>
-<label for="notes">Allergies and menu notes</label><textarea id="notes" rows="3" maxlength="2000" aria-describedby="allergyHelp"></textarea><p class="tag" id="allergyHelp">Mention allergies explicitly. A chef must confirm whether they can safely accommodate them; exclusions alone do not guarantee this.</p>
+<label for="notes">Additional menu notes</label><textarea id="notes" rows="3" maxlength="2000" aria-describedby="allergyHelp"></textarea><p class="tag" id="allergyHelp">Mention allergies in the dedicated field. A chef must discuss safe handling and limitations; exclusions alone do not guarantee this.</p>
 <label for="name">Your name</label><input id="name" maxlength="100" autocomplete="name" required>
 <label for="phone">Phone / WhatsApp</label><input id="phone" type="tel" maxlength="30" autocomplete="tel" required>
 <p><button class="btn" type="submit">Review request</button></p>

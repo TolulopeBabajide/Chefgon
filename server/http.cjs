@@ -55,6 +55,15 @@ function createServer({ store, origin, root = path.resolve(__dirname, '..'), rat
         const result = store.create(user, await body(req), req.headers['idempotency-key']);
         json(result.replayed ? 200 : 201, result); return;
       }
+      const quoteRoute = /^\/api\/requests\/([0-9a-f-]{36})\/(quotes|preparation)(?:\/([0-9a-f-]{36})\/decision)?$/.exec(pathname);
+      if (quoteRoute && req.method === 'POST') {
+        const [, id, action, quoteId] = quoteRoute;
+        if (action === 'quotes' && quoteId) json(200, { request: store.decide(user, id, quoteId, await body(req)) });
+        else if (action === 'quotes') json(201, { request: store.propose(user, id, await body(req)) });
+        else if (!quoteId) json(200, { request: store.startPreparation(user, id, await body(req)) });
+        else throw new ApiError(404, 'Endpoint not found.');
+        return;
+      }
       const route = /^\/api\/requests\/([0-9a-f-]{36})(\/assignment)?$/.exec(pathname);
       if (route) {
         const [, id, assignment] = route;

@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const B = require('../booking.js');
 const now = new Date('2026-11-10T12:00:00Z');
-const valid = () => ({ mode: 'home', chef: 'Chef Ore', service: 'Private Dining', date: '2026-11-11', time: '14:00', quantity: '2', area: 'Lekki', addr: '10 Test Street', notes: 'No peanuts; discuss cross-contact', name: 'Test customer', phone: '08012345678' });
+const valid = () => ({ mode: 'home', chef: 'Chef Ore', service: 'Private Dining', date: '2026-11-11', time: '14:00', quantity: '2', area: 'Lekki', addr: '10 Test Street', notes: 'No peanuts; discuss cross-contact', name: 'Test customer', phone: '08012345678', dishes: 'Efo riro and chicken', ingredients: 'Spinach', exclusions: 'Less oil', allergies: 'Peanuts', budget: '50000.00', currency: 'NGN' });
 
 test('home and delivery requests require valid mode/service and quantities', () => {
   assert.equal(B.validate(valid(), now).ok, true);

@@ -104,7 +104,7 @@
     else invalidateReview();
   });
   function read() {
-    return Object.fromEntries(['chef', 'service', 'date', 'time', 'quantity', 'area', 'addr', 'notes', 'name', 'phone'].map(key => [key, $(key).value]).concat([['mode', mode()]]));
+    return Object.fromEntries(B.FIELDS.filter(key => key !== 'mode').map(key => [key, $(key).value]).concat([['mode', mode()]]));
   }
   function errors(messages) {
     form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
@@ -217,6 +217,104 @@
       $('submitShared').disabled = account?.role !== 'customer';
     }
   });
+  function renderQuotes(card, request) {
+    const latest = request.quotes?.[0];
+    const price = amount => 'NGN ' + (amount / 100).toFixed(2);
+    const summary = spec => [
+      'Dishes: ' + spec.dishes, 'Ingredients: ' + (spec.ingredients || 'Not specified'),
+      'Exclusions / substitutions: ' + (spec.exclusions || 'Not specified'),
+      'Customer allergies: ' + (spec.allergies || 'Not disclosed; discuss before agreeing'),
+      (request.details.mode === 'deliver' ? 'Portions: ' : 'Guests: ') + spec.quantity,
+      'Menu notes: ' + (spec.notes || 'None')
+    ].join('\n');
+    const status = node('p', '', 'tag'); status.setAttribute('role', 'status');
+    async function change(route, input) {
+      const version = sessionVersion;
+      status.textContent = 'Saving…';
+      try { await api(route, { method: 'POST', body: JSON.stringify(input) }); if (version === sessionVersion) await refreshRequests(); }
+      catch (error) { if (version === sessionVersion) status.textContent = error.message; }
+    }
+    card.append(node('h4', 'Chef quotes'));
+    if (!latest) card.append(node('p', 'No quote yet. An assigned chef must propose a menu and complete price.'));
+    for (const quote of request.quotes || []) {
+      const details = node('details'); details.open = quote === latest;
+      details.dataset.quoteVersion = quote.version;
+      details.append(node('summary', 'Version ' + quote.version + ' · ' + quote.status + ' · ' + price(quote.totalMinor)));
+      details.append(node('pre', summary(quote.spec), 'review'));
+      for (const item of quote.items) details.append(node('p', item.label + ': ' + price(item.amountMinor)));
+      details.append(node('b', 'Complete total: ' + price(quote.totalMinor)), node('p', 'Decision deadline: ' + new Date(quote.expiresAt).toISOString() + ' (UTC)'), node('p', 'Chef’s allergy handling statement and limitations: ' + quote.allergyNote));
+      if (quote.totalMinor > B.money(request.details.budget)) details.append(node('p', 'This proposal exceeds your requested budget. Check the full price before accepting.', 'error'));
+      if (quote.approvalSnapshot) details.append(node('p', quote.status === 'accepted' && request.approvedQuoteId === quote.id ? (request.status === 'preparing' ? 'This approved version is in preparation.' : 'The customer approved this exact version. Preparation still requires the chef to start it.') : 'Historical approval only. This version no longer authorises preparation.', 'tag'));
+      card.append(details);
+    }
+    if (account.role === 'customer' && latest?.status === 'proposed' && request.status === 'quoted') {
+      const label = node('label');
+      const ack = node('input'); ack.type = 'checkbox'; ack.style.width = 'auto';
+      label.append(ack, document.createTextNode(' I approve this exact menu, substitutions, portions, complete total and the chef’s allergy handling statement.'));
+      const accept = node('button', 'Approve quote version ' + latest.version, 'btn'); accept.type = 'button'; accept.disabled = true;
+      ack.addEventListener('change', () => { accept.disabled = !ack.checked; });
+      accept.addEventListener('click', () => { if (ack.checked) { accept.disabled = true; change('requests/' + request.id + '/quotes/' + latest.id + '/decision', { decision: 'accept', expectedVersion: latest.version, acknowledged: true }); } });
+      const decline = node('button', 'Decline quote', 'btn alt'); decline.type = 'button';
+      decline.addEventListener('click', () => change('requests/' + request.id + '/quotes/' + latest.id + '/decision', { decision: 'decline', expectedVersion: latest.version, acknowledged: false }));
+      card.append(label, accept, decline);
+    }
+    if (account.role === 'chef' && request.assignedChefId === account.id && ['submitted', 'quoted', 'approved'].includes(request.status)) {
+      const editor = node('form'); editor.className = 'quote-editor';
+      editor.append(node('h4', latest ? 'Propose a revised quote' : 'Propose a quote'), node('p', 'A revision removes any current approval. Include all charges; the customer must approve again.'));
+      const controls = {};
+      const original = latest?.spec || request.details;
+      for (const [key, text] of [['dishes', 'Proposed dishes'], ['ingredients', 'Proposed ingredients'], ['exclusions', 'Proposed exclusions or substitutions'], ['quantity', 'Proposed portions or guests'], ['notes', 'Proposed menu notes']]) {
+        const label = node('label', text); const input = node(key === 'quantity' ? 'input' : 'textarea');
+        input.id = 'quote-' + request.id + '-' + key; label.htmlFor = input.id;
+        input.value = original[key] || ''; input.maxLength = B.LIMITS[key] || 3;
+        if (key === 'quantity') { input.type = 'number'; input.min = '1'; input.max = '100'; input.step = '1'; }
+        controls[key] = input; editor.append(label, input);
+      }
+      editor.append(node('p', 'Customer allergy disclosure (cannot be changed): ' + (request.details.allergies || 'Not disclosed. Discuss before approval.')));
+      for (const [key, text] of [['charges', 'Itemised charges: one label | NGN amount per line'], ['allergyNote', 'Allergy handling statement and limitations'], ['expiry', 'Quote expiry (Lagos time)']]) {
+        const label = node('label', text); const input = node(key === 'expiry' ? 'input' : 'textarea');
+        input.id = 'quote-' + request.id + '-' + key; label.htmlFor = input.id;
+        if (key === 'expiry') { input.type = 'datetime-local'; input.value = new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 16); }
+        else { input.maxLength = key === 'charges' ? 4000 : 2000; }
+        if (key === 'charges') input.value = latest ? latest.items.map(i => i.label + ' | ' + (i.amountMinor / 100).toFixed(2)).join('\n') : '';
+        if (key === 'allergyNote') input.value = latest?.allergyNote || '';
+        controls[key] = input; editor.append(label, input);
+      }
+      const send = node('button', 'Send quote for approval', 'btn'); send.type = 'submit'; editor.append(send);
+      editor.addEventListener('submit', event => {
+        event.preventDefault();
+        const spec = Object.fromEntries(['dishes', 'ingredients', 'exclusions', 'quantity', 'notes'].map(k => [k, controls[k].value]));
+        spec.allergies = request.details.allergies || '';
+        const items = controls.charges.value.split('\n').filter(line => line.trim()).map(line => {
+          const parts = line.split('|'); return { label: parts.length === 2 ? parts[0].trim() : '', amountMinor: B.money(parts[1]?.trim()) };
+        });
+        if (!items.length || items.some(i => !i.label || i.amountMinor === null)) { status.textContent = 'Use one charge per line: label | amount, for example Food | 25000.00'; return; }
+        const [date, time] = controls.expiry.value.split('T'); const expiry = B.requestedTime(date, time);
+        if (!Number.isFinite(expiry)) { status.textContent = 'Enter a valid quote expiry in Lagos time.'; return; }
+        change('requests/' + request.id + '/quotes', { expectedVersion: request.quoteVersion, spec, items, currency: request.details.currency, expiresAt: new Date(expiry).toISOString(), allergyNote: controls.allergyNote.value });
+      });
+      card.append(editor);
+    }
+    if (account.role === 'chef' && request.status === 'approved' && latest?.status === 'accepted') {
+      const start = node('button', 'Start approved preparation', 'btn'); start.type = 'button';
+      start.addEventListener('click', () => change('requests/' + request.id + '/preparation', { quoteId: latest.id, expectedVersion: latest.version }));
+      card.append(start);
+    }
+    if (account.role === 'customer') {
+      const repeat = node('button', 'Request these meals again', 'btn alt'); repeat.type = 'button';
+      repeat.addEventListener('click', () => {
+        const accepted = request.quotes?.find(q => q.approvalSnapshot)?.approvalSnapshot.meal || {};
+        const source = { ...request.details, ...accepted };
+        for (const key of B.FIELDS.filter(k => !['mode', 'date', 'time'].includes(k))) $(key).value = source[key] || '';
+        $('modeDeliver').checked = source.mode === 'deliver'; $('modeHome').checked = source.mode === 'home';
+        updateMode(); $('service').value = source.service;
+        $('date').value = ''; $('time').value = ''; retry = null; submitted = null;
+        location.hash = 'book'; show(); $('date').focus();
+      });
+      card.append(repeat, node('p', 'Repeat requests need a new date, quote, availability check and approval.', 'tag'));
+    }
+    card.append(status);
+  }
   async function refreshRequests() {
     const version = sessionVersion;
     $('sharedRequests').replaceChildren();
@@ -229,7 +327,7 @@
       $('requestsStatus').textContent = data.requests.length ? data.requests.length + ' request(s). Showing up to 100 most recent.' : 'No requests available to this account.';
       for (const request of data.requests) {
         const card = node('article', undefined, 'card'); card.dataset.requestId = request.id;
-        card.append(node('h3', request.id), node('p', 'Status: ' + request.status + ' · Awaiting agreement'), node('pre', B.message(request.details), 'review'));
+        card.append(node('h3', request.id), node('p', 'Status: ' + request.status), node('h4', 'Your original request'), node('pre', B.message(request.details), 'review'));
         card.append(node('p', request.assignedChefId ? 'Assigned chef account: ' + request.assignedChefId : 'No chef assigned.'));
         if (account.role === 'operator') {
           const label = node('label', 'Assign an active chef');
@@ -258,6 +356,7 @@
           });
           card.append(remove);
         }
+        renderQuotes(card, request);
         $('sharedRequests').append(card);
       }
     } catch (error) { if (version === sessionVersion) $('requestsStatus').textContent = error.message; }

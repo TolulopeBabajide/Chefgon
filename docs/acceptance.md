@@ -32,6 +32,8 @@ Prior review reproduced these original regressions with the original script: del
 
 No real customer data, live messages, paid infrastructure or production deployment is required to run automated tests.
 
+The personalised-meal slice adds structured request fields and a versioned quote/approval/preparation workflow. Its detailed acceptance criteria, expiry/revision rules, migration compatibility and repeat-order checks are in [quotes.md](quotes.md). Check the current PR's CI for the expanded test count; the counts above describe the original booking foundation only.
+
 ## Shared-booking pilot acceptance (#4)
 
 The subsequent backend branch adds Node HTTP and SQLite persistence. The API/failure tests run with `npm test`; the additional end-to-end scenarios run with `npm run test:browser`. See [backend.md](backend.md) for the selected architecture and deployment constraints.
