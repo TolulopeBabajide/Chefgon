@@ -3,11 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "check": "node --check booking.js && node --check app.js && node --check operations-ui.js && node --check config.js && node --check server/store.cjs && node --check server/operations.cjs && node --check server/quote-validation.cjs && node --check server/errors.cjs && node --check server/http.cjs && node --check server/start.cjs && node --check server/manage.cjs",
-    "test": "node --test tests/booking.test.cjs tests/server.test.cjs tests/quotes.test.cjs tests/operations.test.cjs",
+    "check": "node --check booking.js && node --check app.js && node --check operations-ui.js && node --check config.js && node --check server/store.cjs && node --check server/operations.cjs && node --check server/quote-validation.cjs && node --check server/errors.cjs && node --check server/http.cjs && node --check server/start.cjs && node --check server/manage.cjs && node --check server/maintenance.cjs && node --check server/preflight.cjs && node --check server/ops.cjs && node --check server/rehearse.cjs",
+    "test": "node --test tests/booking.test.cjs tests/server.test.cjs tests/quotes.test.cjs tests/operations.test.cjs tests/maintenance.test.cjs",
     "test:browser": "node --test tests/browser.cjs tests/shared-browser.cjs",
-    "start": "node server/start.cjs"
+    "start": "node server/start.cjs",
+    "backup": "node server/ops.cjs backup",
+    "verify-backup": "node server/ops.cjs verify",
+    "restore": "node server/ops.cjs restore",
+    "preflight": "node server/ops.cjs preflight",
+    "rehearse": "node server/rehearse.cjs"
   },
-  "engines": { "node": ">=22.13" },
-  "devDependencies": { "playwright": "1.62.1" }
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
 }

@@ -55,3 +55,15 @@ Submission records receipt by the service only. Quote approval and guarded fulfi
 ## Chef review and fulfilment acceptance (#6)
 
 The application checks, role rules, capacity-window semantics, migration and human verification/delivery limits are documented in [fulfilment.md](fulfilment.md). Its acceptance checklist and the operations API/browser tests extend the earlier booking/quote checks. Synthetic review fixtures and passing tests do not verify actual chefs or delivery.
+
+## Pilot operations acceptance (#13)
+
+- [ ] Run the isolated synthetic rehearsal and verify temporary data removal, old-key rejection after restore, and no real-evidence/production-readiness claim.
+- [ ] Check separate liveness and DB readiness, including database failure without leaked application data.
+- [ ] Back up a database with committed WAL changes and verify its private checksum/schema/source-path manifest.
+- [ ] Reject corrupt/tampered/wrong-source backups and unsafe permissions without overwriting the target.
+- [ ] Stop supported service/management clients before restore; verify active/foreign-owner locks cannot be bypassed.
+- [ ] Confirm explicit replacement preserves a recovery snapshot, revokes saved keys, resets reviews and holds active work without replaying side effects.
+- [ ] Verify operator re-keying, order reconciliation, real-device testing, encrypted persistent storage and actual host schedules before real pilot access.
+
+Commands and detailed limits: [pilot-operations.md](pilot-operations.md). Passing technical tests remains separate from human acceptance.

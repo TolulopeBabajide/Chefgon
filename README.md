@@ -31,6 +31,12 @@ This is an enquiry, not an automatic booking. The operator must discuss allergie
 
 No build is needed. For the static-only demo, run `python3 -m http.server 8000`, then open `http://localhost:8000`. Keep `index.html`, `config.js`, `booking.js`, `operations-ui.js` and `app.js` together when hosting the static site. To test durable requests use `npm start` instead. No hosting or production configuration is changed by this branch.
 
+## Pilot rehearsal and recovery
+
+Run `npm run rehearse` for an isolated synthetic booking → quote → approval → delivery → rating → backup/restore exercise. It uses a private temporary directory, ignores the configured user database, sends no messages, and removes its temporary data. A pass does not verify real chefs or mark the application production-ready.
+
+The service provides separate `/health/live` and `/health/ready` probes. `npm run backup`, `npm run verify-backup`, `npm run preflight` and `npm run restore` provide private snapshots, integrity checks, read-only technical checks and guarded offline recovery. Restores revoke saved access keys, reset chef review and hold active work for human reconciliation. See [the pilot operations runbook](docs/pilot-operations.md) for commands, explicit replacement, locks, scheduling and acceptance gates.
+
 ## Automated checks
 
 Requires Node.js 22.13 or later. Domain and HTTP/SQLite tests have no third-party dependencies:

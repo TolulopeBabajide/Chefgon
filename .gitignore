@@ -7,3 +7,10 @@ data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.service.lock
+*.write.lock
+*.manifest.json
+*.restore-*
