@@ -9,6 +9,7 @@
   let accessKey = '';
   let account = null;
   let sessionVersion = 0;
+  let requestViewVersion = 0;
   let retry = null;
   let submitting = false;
   let submitted = null;
@@ -167,7 +168,7 @@
     } finally { clearTimeout(timeout); }
   }
   function clearSession(message = 'Signed out. This page no longer holds your access key or request details.') {
-    accessKey = ''; account = null; retry = null; submitted = null; sessionVersion++;
+    accessKey = ''; account = null; retry = null; submitted = null; sessionVersion++; requestViewVersion++;
     form.reset(); updateMode();
     $('sharedRequests').replaceChildren(); $('requestsStatus').textContent = '';
     $('signOut').hidden = true; $('accessKey').value = ''; $('accessKey').disabled = false;
@@ -317,13 +318,14 @@
   }
   async function refreshRequests() {
     const version = sessionVersion;
+    const viewVersion = ++requestViewVersion;
     $('sharedRequests').replaceChildren();
     if (!account) { $('requestsStatus').textContent = 'Sign in to view requests available to your account.'; return; }
     $('requestsStatus').textContent = 'Loading requests…';
     try {
       const data = await api('requests');
       const chefData = account?.role === 'operator' ? await api('chefs') : { chefs: [] };
-      if (version !== sessionVersion) return;
+      if (version !== sessionVersion || viewVersion !== requestViewVersion) return;
       $('requestsStatus').textContent = data.requests.length ? data.requests.length + ' request(s). Showing up to 100 most recent.' : 'No requests available to this account.';
       for (const request of data.requests) {
         const card = node('article', undefined, 'card'); card.dataset.requestId = request.id;
@@ -359,7 +361,7 @@
         renderQuotes(card, request);
         $('sharedRequests').append(card);
       }
-    } catch (error) { if (version === sessionVersion) $('requestsStatus').textContent = error.message; }
+    } catch (error) { if (version === sessionVersion && viewVersion === requestViewVersion) $('requestsStatus').textContent = error.message; }
   }
   $('refreshRequests').addEventListener('click', refreshRequests);
   $('openWhatsapp').addEventListener('click', () => {
