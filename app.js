@@ -16,6 +16,8 @@
   let submitting = false;
   let submitted = null;
   let review = null;
+  let requestSnapshot = [];
+  const terminalStatuses = new Set(['completed', 'cancelled', 'declined']);
   $('account').hidden = !apiEnabled;
   if (apiEnabled) {
     $('privacyNotice').textContent = 'Your details stay in this page’s memory until you choose Submit request to operator. Submission stores them on the pilot server so your account, authorised operators and an assigned chef can access them. No booking is confirmed by submission. Browser storage is not used for access keys or requests.';
@@ -24,6 +26,7 @@
     $('chefHeading').textContent = 'Chef profiles and availability';
     $('chefHelp').textContent = 'Verification means an operator reviewed the stated evidence, not a safety guarantee. A request or quote is not a capacity reservation until approval.';
     $('refreshProfiles').hidden = false;
+    $('demoNotice').textContent = 'Lagos pilot · Availability, ingredients and the full price are agreed with your chef. Service prices and meal illustrations are examples.';
   }
   try {
     if (!B.clearLegacy(window.localStorage)) throw new Error('Storage cleanup unavailable');
@@ -42,6 +45,7 @@
   }
   function invalidateReview() {
     review = null;
+    document.querySelectorAll('.request-steps li').forEach((step, i) => { step.classList.toggle('current', i === 0); if (i === 0) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current'); });
     $('done').hidden = true;
     $('reviewText').textContent = '';
     $('openWhatsapp').disabled = true;
@@ -72,6 +76,7 @@
   }
   if (!apiEnabled) for (const chef of B.CHEFS) {
     const card = node('div', undefined, 'card chef');
+    card.dataset.search = [chef.name, chef.specialty].join(' ').toLowerCase();
     const details = node('div');
     details.append(node('b', chef.name), node('div', 'Sample profile · ' + chef.years + ' years experience (illustrative)', 'tag'), node('div', chef.specialty, 'mut'));
     const button = node('button', 'Request this chef', 'btn');
@@ -90,7 +95,7 @@
   let currentView = null;
   $('nav').replaceChildren(...views.map(view => {
     const button = node('button', labels[view]);
-    button.type = 'button'; button.dataset.go = view;
+    button.type = 'button'; button.dataset.go = view; button.setAttribute('aria-label', labels[view]);
     return button;
   }));
   function show() {
@@ -116,6 +121,9 @@
     if (trigger) { location.hash = trigger.dataset.go; show(); }
   });
   window.addEventListener('hashchange', show);
+  $('howLink').addEventListener('click', event => {
+    event.preventDefault(); location.hash = 'home'; show(); $('howItWorks').tabIndex = -1; $('howItWorks').focus(); $('howItWorks').scrollIntoView({ block: 'center' });
+  });
   document.querySelector('.skip-link').addEventListener('click', event => {
     event.preventDefault(); $('mainContent').focus();
   });
@@ -173,6 +181,7 @@
     $('submitShared').disabled = account?.role !== 'customer' || submitting;
     if (apiEnabled && account?.role !== 'customer') $('submitStatus').textContent = 'Sign in with a customer access key to submit to the shared service.';
     $('done').hidden = false;
+    document.querySelectorAll('.request-steps li').forEach((step, i) => { step.classList.toggle('current', i === 1); if (i === 1) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current'); });
     $('reviewTitle').focus();
   });
   // Invite-only pilot authentication: opaque keys are held in closure memory only.
@@ -199,6 +208,8 @@
     accessKey = ''; account = null; retry = null; submitted = null; sessionVersion++; requestViewVersion++; profilesVersion++;
     form.reset(); updateMode(); errors({});
     $('sharedRequests').replaceChildren(); $('requestsStatus').textContent = '';
+    requestSnapshot = []; $('requestSearch').value = ''; $('requestFilter').value = 'all'; $('chefSearch').value = ''; $('chefModeFilter').value = 'all';
+    $('requestFilterStatus').textContent = ''; $('chefFilterStatus').textContent = ''; $('requestsEmpty').hidden = true; updateDashboard();
     $('signOut').hidden = true; $('accessKey').value = ''; $('accessKey').disabled = false;
     $('accountStatus').textContent = message;
     if (apiEnabled) { profileNames.clear(); $('chefList').replaceChildren(); $('chef').replaceChildren(option('Any available chef', '')); $('profilesStatus').textContent = 'Sign in to view chef profiles.'; }
@@ -217,7 +228,7 @@
       if (version !== sessionVersion) return;
       account = result.user; $('accessKey').disabled = true; $('signOut').hidden = false;
       $('accountStatus').textContent = 'Signed in as ' + account.name + ' (' + account.role + ').';
-      invalidateReview(); await refreshAll();
+      invalidateReview(); updateDashboard(); await refreshAll();
     } catch (error) { if (version === sessionVersion) { accessKey = ''; $('accountStatus').textContent = error.message; } }
   });
   async function refreshAll() { await Promise.all([refreshRequests(), refreshProfiles()]); }
@@ -239,8 +250,12 @@
       else if (selected) invalidateReview();
       $('profilesStatus').textContent = data.profiles.length ? data.profiles.length + ' profile(s).' : 'No reviewed, non-sample chefs are currently listed.';
       for (const profile of data.profiles) {
-        $('chefList').append(window.ChefgoOperationsUI.profile(profile, { account, api, refresh: refreshAll, isCurrent: () => version === sessionVersion, choose: p => { $('chef').value = p.id; invalidateReview(); location.hash = 'book'; show(); $('chef').focus(); } }));
+        const profileCard = window.ChefgoOperationsUI.profile(profile, { account, api, refresh: refreshAll, isCurrent: () => version === sessionVersion, choose: p => { $('chef').value = p.id; invalidateReview(); location.hash = 'book'; show(); $('chef').focus(); } });
+        profileCard.dataset.search = [profile.name, ...profile.areas, ...profile.modes].join(' ').toLowerCase();
+        profileCard.dataset.modes = profile.modes.join(' ');
+        $('chefList').append(profileCard);
       }
+      filterChefs();
     } catch (error) { if (version === sessionVersion && viewVersion === profilesVersion) $('profilesStatus').textContent = error.message; }
   }
   $('refreshProfiles').addEventListener('click', refreshProfiles);
@@ -373,16 +388,25 @@
     const version = sessionVersion;
     const viewVersion = ++requestViewVersion;
     $('sharedRequests').replaceChildren();
-    if (!account) { $('requestsStatus').textContent = 'Sign in to view requests available to your account.'; return; }
+    if (!account) { $('requestsStatus').textContent = 'Sign in to view requests available to your account.'; requestSnapshot = []; updateDashboard(); return; }
     $('requestsStatus').textContent = 'Loading requests…';
     try {
       const data = await api('requests');
       const chefData = account?.role === 'operator' ? await api('chefs') : { chefs: [] };
       if (version !== sessionVersion || viewVersion !== requestViewVersion) return;
+      requestSnapshot = data.requests; updateDashboard();
+      $('requestsEmpty').hidden = data.requests.length > 0 || account.role !== 'customer';
       $('requestsStatus').textContent = data.requests.length ? data.requests.length + ' request(s). Showing up to 100 most recent.' : 'No requests available to this account.';
       for (const request of data.requests) {
         const card = node('article', undefined, 'card'); card.dataset.requestId = request.id;
-        card.append(node('h3', request.id), node('p', 'Status: ' + request.status), node('h4', 'Your original request'), node('pre', B.message({ ...request.details, chef: request.preferredChefName || request.details.chef }), 'review'));
+        card.dataset.status = request.status;
+        card.dataset.search = [request.id, request.details.dishes, request.details.area].join(' ').toLowerCase();
+        card.append(node('span', 'MEAL REQUEST · ' + request.details.date + ' · Lagos', 'request-card-label'), node('h3', request.details.dishes, 'request-title'), node('h3', request.id), node('p', 'Status: ' + request.status, 'status-badge'));
+        const stages = ['Request', 'Agreement', 'Preparation', request.details.mode === 'deliver' ? 'Delivery' : 'Service', 'Complete'];
+        const position = { submitted: 0, quoted: 1, approved: 1, preparing: 2, ready: 2, dispatched: 3, delivered: 3, served: 3, completed: 4 }[request.status];
+        const progress = node('ol', undefined, 'progress-rail'); progress.setAttribute('aria-label', 'Order progress');
+        stages.forEach((stage, index) => { const step = node('li', stage, position !== undefined && index <= position ? 'reached' : ''); if (position === index) step.setAttribute('aria-current', 'step'); progress.append(step); });
+        card.append(progress, node('h4', 'Your original request'), node('pre', B.message({ ...request.details, chef: request.preferredChefName || request.details.chef }), 'review'));
         card.append(node('p', request.assignedChefId ? 'Assigned chef account: ' + request.assignedChefId : 'No chef assigned.'));
         if (account.role === 'operator') {
           const label = node('label', 'Assign an active chef');
@@ -415,8 +439,56 @@
         window.ChefgoOperationsUI.fulfilment(card, request, { account, api, refresh: refreshAll, isCurrent: () => version === sessionVersion });
         $('sharedRequests').append(card);
       }
+      filterRequests();
     } catch (error) { if (version === sessionVersion && viewVersion === requestViewVersion) $('requestsStatus').textContent = error.message; }
   }
+  function updateDashboard() {
+    const role = account?.role;
+    $('roleBadge').textContent = role ? ({ customer: 'Your table', chef: 'Chef workspace', operator: 'Operator workspace' }[role]) : 'Explore CHEFgo';
+    $('userAvatar').textContent = account ? account.name.slice(0, 1).toUpperCase() : 'C';
+    $('welcomeHeading').textContent = account ? 'Welcome to your table, ' + account.name + '.' : 'Good food. Your way.';
+    $('welcomeText').textContent = role === 'chef' ? 'Your craft, your availability, your next great meal.' : role === 'operator' ? 'Keep your local food community moving, one request at a time.' : 'The meals you love, made just for you by a local chef.';
+    $('requestRoleHelp').textContent = role === 'chef' ? 'Assigned meals, quote proposals and kitchen progress.' : role === 'operator' ? 'Review incoming requests, assign chefs and resolve orders.' : 'Your meals, quotes and progress in one place.';
+    $('dashboardStats').hidden = !account;
+    $('activeCount').textContent = requestSnapshot.filter(r => !terminalStatuses.has(r.status)).length;
+    $('quoteCount').textContent = requestSnapshot.filter(r => r.status === 'quoted').length;
+    $('completeCount').textContent = requestSnapshot.filter(r => r.status === 'completed').length;
+    $('roleNext').hidden = !account;
+    $('roleNextTitle').textContent = role === 'chef' ? 'YOUR KITCHEN, YOUR SCHEDULE' : role === 'operator' ? 'YOUR COMMUNITY WORKSPACE' : 'YOUR NEXT GREAT MEAL';
+    $('roleNextText').textContent = role === 'chef' ? 'Publish your services and availability, then propose quotes for assigned requests.' : role === 'operator' ? 'Review chef evidence, assign incoming requests and follow orders needing resolution.' : 'Review quotes, follow your meals and repeat a favourite with a new agreement.';
+    $('roleNextButton').dataset.go = role === 'chef' ? 'chefs' : 'requests';
+    $('roleNextButton').textContent = role === 'chef' ? 'Manage my kitchen ↗' : 'Open workspace ↗';
+  }
+  function filterRequests() {
+    const search = $('requestSearch').value.trim().toLowerCase();
+    const filter = $('requestFilter').value;
+    let count = 0;
+    for (const card of $('sharedRequests').children) {
+      const status = card.dataset.status;
+      const matches = filter === 'all' || (filter === 'active' && !terminalStatuses.has(status)) || (filter === 'closed' && ['cancelled', 'declined'].includes(status)) || status === filter;
+      card.hidden = !matches || !card.dataset.search.includes(search);
+      if (!card.hidden) count++;
+    }
+    $('requestFilterStatus').textContent = search || filter !== 'all' ? count + ' matching request(s).' : '';
+  }
+  function filterChefs() {
+    const search = $('chefSearch').value.trim().toLowerCase(); const mode = $('chefModeFilter').value;
+    let count = 0;
+    for (const card of $('chefList').children) {
+      const matchesMode = mode === 'all' || (card.dataset.modes || '').split(' ').includes(mode);
+      card.hidden = !matchesMode || !(card.dataset.search || '').includes(search);
+      if (!card.hidden) count++;
+    }
+    $('chefFilterStatus').textContent = search || mode !== 'all' ? count + ' matching chef profile(s).' + (!apiEnabled && mode !== 'all' ? ' Sample profiles have no published service settings.' : '') : '';
+  }
+  $('requestSearch').addEventListener('input', filterRequests);
+  $('requestFilter').addEventListener('change', filterRequests);
+  $('chefSearch').addEventListener('input', filterChefs);
+  $('chefModeFilter').addEventListener('change', filterChefs);
+  for (const button of document.querySelectorAll('[data-meal]')) button.addEventListener('click', () => {
+    $('dishes').value = button.dataset.meal; invalidateReview(); location.hash = 'book'; show(); $('dishes').focus();
+  });
+  updateDashboard();
   $('refreshRequests').addEventListener('click', refreshRequests);
   $('openWhatsapp').addEventListener('click', () => {
     if (!review) return;

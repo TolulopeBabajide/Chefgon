@@ -3,7 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { ApiError, digest } = require('./store.cjs');
-const PUBLIC_FILES = new Set(['index.html', 'booking.js', 'app.js', 'config.js', 'operations-ui.js']);
+const PUBLIC_FILES = new Set(['index.html', 'booking.js', 'app.js', 'config.js', 'operations-ui.js', 'styles.css', 'meal-art.svg']);
 async function body(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw new ApiError(415, 'Use application/json.');
   if (Number(req.headers['content-length']) > 16384) { req.resume(); throw new ApiError(413, 'Request body is too large.'); }
@@ -56,7 +56,7 @@ function createServer({ store, origin, root = path.resolve(__dirname, '..'), rat
           res.end('window.CHEFGO_CONFIG=Object.freeze({apiEnabled:true,whatsappNumber:""});'); return;
         }
         const content = await fs.readFile(path.join(root, filename));
-        res.writeHead(200, { 'Content-Type': filename.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8' }); res.end(content); return;
+        res.writeHead(200, { 'Content-Type': filename.endsWith('.js') ? 'text/javascript; charset=utf-8' : filename.endsWith('.css') ? 'text/css; charset=utf-8' : filename.endsWith('.svg') ? 'image/svg+xml' : 'text/html; charset=utf-8' }); res.end(content); return;
       }
       store.rate('ip:' + digest(req.socket.remoteAddress || 'unknown'), rateLimit);
       const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization || '');

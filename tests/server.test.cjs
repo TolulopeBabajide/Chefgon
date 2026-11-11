@@ -184,3 +184,14 @@ test('retention removes 30-day payloads and 90-day request/audit metadata', () =
     assert.equal(store.db.prepare('SELECT count(*) AS n FROM audit WHERE action=?').get('request.submitted').n, 0);
   } finally { store.close(); }
 });
+
+test('redesign assets are served locally with exact MIME types while private paths stay blocked', async t => {
+  const x = await setup(t);
+  for (const [file, type] of [['styles.css', 'text/css'], ['meal-art.svg', 'image/svg+xml']]) {
+    const response = await fetch(x.base + '/' + file);
+    assert.equal(response.status, 200); assert.equal(response.headers.get('content-type').split(';')[0], type);
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(response.headers.get('content-security-policy'), /img-src 'self'/);
+  }
+  assert.equal((await fetch(x.base + '/docs/backend.md')).status, 404);
+});
