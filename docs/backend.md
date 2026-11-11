@@ -57,7 +57,7 @@ All API calls require `Authorization: Bearer ACCESS_KEY`. Responses use `Cache-C
 | `POST /api/requests/:id/assignment` | Operator | Assign/reassign an active chef; status stays submitted |
 | `DELETE /api/requests/:id` | Owner or operator | Remove active payload and access; retain retry tombstone |
 
-Submission fields are the current form's text fields: `mode`, `chef`, `service`, `date`, `time`, `quantity`, `area`, `addr`, `notes`, `name`, `phone`. Unexpected fields (including role, customer ID, assigned chef or status) are rejected. Assignment accepts only `chefId`. The server performs the same quantity/calendar/Lagos-time/contact checks independently of client validation. Requests remain **submitted**, not accepted or confirmed. Quoting/approval and operational status transitions are #5/#6.
+Submission fields are the form's text fields: `mode`, `chef`, `service`, `date`, `time`, `quantity`, `area`, `addr`, `notes`, `name`, `phone`, `dishes`, `ingredients`, `exclusions`, `allergies`, `budget`, `currency`. Unexpected fields (including role, customer ID, assigned chef or status) are rejected. Assignment accepts only `chefId`. The server performs quantity/calendar/Lagos-time/contact/meal/budget checks independently of client validation. Submission alone does not confirm a booking. [Versioned quotes and explicit approval](quotes.md) add `quoted`, `approved` and `preparing` states; delivery/completion/cancellation resolution remains #6.
 
 ## Retries and failure handling
 
