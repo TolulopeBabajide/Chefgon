@@ -86,24 +86,39 @@
     card.append(node('div', chef.icon, 'av'), details, button);
     $('chefList').append(card);
   }
+  // Keep navigation controls mounted; replacing the active button drops keyboard focus.
+  let currentView = null;
+  $('nav').replaceChildren(...views.map(view => {
+    const button = node('button', labels[view]);
+    button.type = 'button'; button.dataset.go = view;
+    return button;
+  }));
   function show() {
     let target = location.hash.slice(1);
     if (!views.includes(target)) target = 'home';
+    const changed = currentView !== null && currentView !== target;
+    currentView = target;
     for (const view of views) $(view).hidden = view !== target;
-    $('nav').replaceChildren(...views.map(view => {
-      const button = node('button', labels[view], view === target ? 'on' : '');
-      button.type = 'button';
-      button.dataset.go = view;
-      if (view === target) button.setAttribute('aria-current', 'page');
-      return button;
-    }));
-    window.scrollTo(0, 0);
+    for (const button of $('nav').children) {
+      const active = button.dataset.go === target;
+      button.classList.toggle('on', active);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    if (changed) {
+      const heading = $(target).querySelector('h1, h2');
+      heading.tabIndex = -1; heading.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
   }
   document.addEventListener('click', event => {
     const trigger = event.target.closest('[data-go]');
     if (trigger) { location.hash = trigger.dataset.go; show(); }
   });
   window.addEventListener('hashchange', show);
+  document.querySelector('.skip-link').addEventListener('click', event => {
+    event.preventDefault(); $('mainContent').focus();
+  });
   form.addEventListener('input', invalidateReview);
   form.addEventListener('change', event => {
     if (event.target.name === 'mode') updateMode();
@@ -113,7 +128,12 @@
     return Object.fromEntries(B.FIELDS.filter(key => key !== 'mode').map(key => [key, $(key).value]).concat([['mode', mode()]]));
   }
   function errors(messages) {
-    form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+    form.querySelectorAll('[aria-invalid]').forEach(control => {
+      control.removeAttribute('aria-invalid');
+      const remaining = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && !id.startsWith('booking-error-'));
+      if (remaining.length) control.setAttribute('aria-describedby', remaining.join(' '));
+      else control.removeAttribute('aria-describedby');
+    });
     $('formErrors').replaceChildren();
     $('formErrors').hidden = Object.keys(messages).length === 0;
     if ($('formErrors').hidden) return;
@@ -123,6 +143,9 @@
       const control = $(field) || $('modeHome');
       control.setAttribute('aria-invalid', 'true');
       const item = node('li');
+      item.id = 'booking-error-' + field;
+      const descriptions = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+      control.setAttribute('aria-describedby', [...descriptions, item.id].join(' '));
       const link = node('a', message);
       link.href = '#' + control.id;
       link.addEventListener('click', event => { event.preventDefault(); control.focus(); });
@@ -174,7 +197,7 @@
   }
   function clearSession(message = 'Signed out. This page no longer holds your access key or request details.') {
     accessKey = ''; account = null; retry = null; submitted = null; sessionVersion++; requestViewVersion++; profilesVersion++;
-    form.reset(); updateMode();
+    form.reset(); updateMode(); errors({});
     $('sharedRequests').replaceChildren(); $('requestsStatus').textContent = '';
     $('signOut').hidden = true; $('accessKey').value = ''; $('accessKey').disabled = false;
     $('accountStatus').textContent = message;

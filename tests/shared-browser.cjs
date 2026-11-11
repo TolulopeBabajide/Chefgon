@@ -263,3 +263,20 @@ test('operator blocks active preparation and resumes it with an explicit reason'
   await operator.getByRole('button', { name: 'Resume after resolution', exact: true }).click();
   await operator.getByText('Status: preparing', { exact: true }).waitFor();
 });
+
+
+test('shared requests navigation focuses its heading and sign-out removes booking errors', async t => {
+  const x = await setup(t); const p = await x.page('customer');
+  await p.getByRole('button', { name: 'Review request', exact: true }).click();
+  assert.equal(await p.locator('#formErrors').isVisible(), true);
+  await p.getByRole('button', { name: 'Requests', exact: true }).focus(); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.activeElement === document.querySelector('#requestsTitle'));
+  assert.equal(await p.locator('#nav [aria-current="page"]').textContent(), 'Requests');
+  await p.keyboard.press('Tab');
+  assert.equal(await p.locator('#refreshRequests').evaluate(el => el === document.activeElement), true);
+  await p.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await p.getByRole('button', { name: 'Book', exact: true }).click();
+  assert.equal(await p.locator('#formErrors').isVisible(), false);
+  assert.equal(await p.locator('[aria-invalid]').count(), 0);
+  assert.equal(await p.locator('[aria-describedby*="booking-error-"]').count(), 0);
+});

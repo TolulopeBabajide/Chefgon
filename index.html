@@ -40,6 +40,9 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:600;margin:12px 0 4px}
 [hidden]{display:none!important}.error{color:var(--acc);font-weight:600}
 [aria-invalid="true"]{outline:2px solid var(--acc)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.skip-link{position:fixed;top:8px;left:8px;z-index:20;transform:translateY(-200%);background:var(--card);color:var(--ink);padding:12px;border:2px solid var(--acc);border-radius:8px}
+.skip-link:focus{transform:translateY(0)}
+h1:focus,h2:focus,main:focus{outline:3px solid var(--gold);outline-offset:3px}
 .review{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 .btn:disabled{opacity:.65;cursor:not-allowed}
 @media(max-width:440px){header{align-items:flex-start;flex-direction:column}h1{font-size:30px}.chef{flex-wrap:wrap}}
@@ -47,11 +50,12 @@ footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
 <header>
 <div class="logo">CHEF<b>go</b></div>
 <nav id="nav" aria-label="Main navigation"></nav>
 </header>
-<main>
+<main id="mainContent" tabindex="-1">
 <p class="card tag" id="demoNotice">Demo: chefs and prices are samples. Requests require an operator to confirm availability, ingredients and price.</p>
 <p id="storageNotice" class="card error" role="status" hidden></p>
 <section id="account" class="card" hidden aria-labelledby="accountTitle">
