@@ -1,6 +1,12 @@
 # CHEFgo
 
-A static prototype for requesting a Lagos chef to cook at home or prepare food for delivery. Chef profiles and prices are illustrative. Availability, ingredients and price require explicit confirmation by an operator.
+A Lagos chef-request prototype with two run modes: a static WhatsApp enquiry demo and an opt-in, invite-only shared-booking backend. Chef profiles and prices are illustrative. Availability, ingredients and price require explicit confirmation by an operator.
+
+## Shared-booking pilot
+
+Run `npm start` with Node 22.13 or later and open `http://127.0.0.1:8000`. This enables authenticated shared submissions backed by persistent SQLite. Operators provision customer, chef and operator access keys locally; the browser stores keys only in page memory. Customers see their own requests, chefs see only assigned requests, and operators can assign/reassign chefs. A submitted request is not a confirmed booking.
+
+See [backend architecture, API, access provisioning, retention and deployment limits](docs/backend.md). There are no default accounts. No paid infrastructure or production deployment has been provisioned. SQLite requires persistent disk; this backend must not be placed on an ephemeral serverless filesystem.
 
 ## Current flow
 
@@ -9,7 +15,7 @@ A static prototype for requesting a Lagos chef to cook at home or prepare food f
 3. Review the complete request. Nothing has been sent at this point.
 4. If an operator number is configured, open WhatsApp and press **Send there**. The page cannot verify message sending, receipt or booking confirmation.
 
-The form is held in page memory. There is no new local/session-storage persistence, shared database, payment processing or production admin. The former public Admin view is removed; its `cg_reqs` and `cg_chefs` keys are removed on load when storage permissions allow. A visible notice explains cleanup failures.
+In static mode, the form is held in page memory and only the manual WhatsApp flow is available. In backend mode, explicit submission stores details on the server and returns an ID only after the request/audit transaction commits. Neither mode persists credentials or customer records in localStorage/sessionStorage. There is no payment processing or public admin; shared operations require server-validated operator access. The former `cg_reqs` and `cg_chefs` keys are removed on load when storage permissions allow, with a visible notice on cleanup failure.
 
 ## Operator configuration
 
@@ -19,11 +25,11 @@ This is an enquiry, not an automatic booking. The operator must discuss allergie
 
 ## Local preview
 
-No build is needed. From the repository directory run `python3 -m http.server 8000`, then open `http://localhost:8000`. Keep `index.html`, `config.js`, `booking.js` and `app.js` together when hosting the static site. No hosting or production configuration is changed by this branch.
+No build is needed. For the static-only demo, run `python3 -m http.server 8000`, then open `http://localhost:8000`. Keep `index.html`, `config.js`, `booking.js` and `app.js` together when hosting the static site. To test durable requests use `npm start` instead. No hosting or production configuration is changed by this branch.
 
 ## Automated checks
 
-Requires Node.js 22 or later. The logic tests have no third-party dependencies:
+Requires Node.js 22.13 or later. Domain and HTTP/SQLite tests have no third-party dependencies:
 
 ```sh
 npm run check
@@ -38,7 +44,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Playwright is pinned in `package.json`. If you use an already-installed Chromium, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable path. CI installs Chromium and runs both suites on pull requests. The environment used to author this change blocked npm registry access and browser process sockets, so local browser execution could not complete; do not treat the browser suite as passing until CI or a developer workstation verifies it.
+Playwright is pinned in `package.json`. If you use an already-installed Chromium, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable path. CI installs Chromium and runs all suites on pull requests. The original booking foundation passed 12 logic and eight browser tests in [CI](https://github.com/TolulopeBabajide/Chefgon/actions/runs/42921437443). The backend branch adds actual HTTP/SQLite permission/failure tests and customer/operator/chef browser flows; consult its PR checks for the current result. Local browser execution is restricted in the authoring environment.
 
 ## Acceptance and backlog
 
@@ -52,4 +58,4 @@ Each issue contains acceptance criteria, dependencies and test cases:
 - [#6 Chef verification, availability and fulfilment](https://github.com/TolulopeBabajide/Chefgon/issues/6)
 - [#7 Regression tests and CI](https://github.com/TolulopeBabajide/Chefgon/issues/7)
 
-See [the manual acceptance checklist](docs/acceptance.md). Shared bookings, accounts, structured personalised meal specifications, quotes, payments, delivery integration and London support remain future work. Client validation is for this prototype only; a future API must validate independently and enforce permissions server-side.
+See [the manual acceptance checklist](docs/acceptance.md). Shared bookings and invite-only roles are implemented in the pilot backend; public onboarding, structured personalised meal specifications, quotes, payments, verified chef capacity, delivery integration and London support remain future work. The backend revalidates requests and permissions independently of the browser.

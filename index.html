@@ -54,6 +54,12 @@ footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
 <main>
 <p class="card tag" id="demoNotice">Demo: chefs and prices are samples. Requests require an operator to confirm availability, ingredients and price.</p>
 <p id="storageNotice" class="card error" role="status" hidden></p>
+<section id="account" class="card" hidden aria-labelledby="accountTitle">
+<h2 id="accountTitle">Pilot access</h2>
+<p class="tag">Invite-only pilot. Your operator supplies an access key. It stays in this page’s memory and is cleared on sign out or refresh.</p>
+<form id="accessForm"><label for="accessKey">Access key</label><input id="accessKey" type="password" autocomplete="off" spellcheck="false" required><p><button class="btn" type="submit">Sign in</button> <button id="signOut" class="btn alt" type="button" hidden>Sign out</button></p></form>
+<p id="accountStatus" role="status"></p>
+</section>
 <section id="home">
 <h1>Hire a private chef in Lagos.</h1>
 <p class="mut">Restaurant-quality meals, cooked in your kitchen or delivered to your door. Book in a few taps.</p>
@@ -93,13 +99,22 @@ footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
 </form>
 <section id="done" class="card ok" aria-labelledby="reviewTitle" hidden>
 <h2 id="reviewTitle" tabindex="-1">Review your request — not sent</h2>
-<p>Check these details. Opening WhatsApp does not send them: press Send there, then wait for the operator to confirm availability and the total price.</p>
+<p id="reviewHelp">Check these details. Opening WhatsApp does not send them: press Send there, then wait for the operator to confirm availability and the total price.</p>
 <pre id="reviewText" class="review"></pre>
 <p id="handoffStatus" role="status"></p>
+<button id="submitShared" class="btn" type="button" hidden>Submit request to operator</button>
+<p id="submitStatus" role="status"></p>
 <p id="configNotice" class="error" hidden>WhatsApp handoff is unavailable in this demo. The site owner must configure a real operator number before requests can be shared.</p>
 <button id="openWhatsapp" class="btn" type="button" disabled>Open WhatsApp to send</button>
 <p id="openStatus" role="status"></p>
 </section>
+</section>
+
+<section id="requests" hidden aria-labelledby="requestsTitle">
+<h2 id="requestsTitle">Shared requests</h2>
+<p class="mut">Submitted means received by the service, not accepted by a chef. Availability, ingredients and price still require confirmation.</p>
+<button id="refreshRequests" class="btn alt" type="button">Refresh requests</button>
+<p id="requestsStatus" role="status"></p><div id="sharedRequests"></div>
 </section>
 
 
