@@ -26,9 +26,9 @@ Request flow:
 
 `submitted → quoted → approved → preparing`
 
-A revision before preparation returns `approved → quoted` and requires fresh customer approval. Starting preparation requires the assigned chef, current approved quote ID and matching version. After preparation starts, revisions and reassignment are blocked; overdue meal times are also rejected. A proposal's decision deadline does not undo an approval already accepted before that deadline. Delivery/completion/cancellation resolution and verified capacity remain #6.
+A revision before preparation returns `approved → quoted` and requires fresh customer approval. Starting preparation requires the assigned chef, current approved quote ID and matching version. After preparation starts, revisions and reassignment are blocked; overdue meal times are also rejected. A proposal's decision deadline does not undo an approval already accepted before that deadline. Availability reservations, delivery/completion/cancellation and operator resolution are described in [fulfilment.md](fulfilment.md).
 
-Reassignment before preparation supersedes old quotes, clears current approval and removes the old chef's access. Erasing the assigned chef's account invalidates approval; an order already in preparation is marked `blocked` for manual operator resolution. No API to resume a blocked preparation is introduced in this slice.
+Reassignment before preparation supersedes old quotes, clears current approval and removes the old chef's access. Erasing the assigned chef's account invalidates approval; an order already in preparation is marked `blocked` for manual operator resolution. The subsequent fulfilment layer supports guarded operator block/resume; an erased chef without a recoverable assignment still needs manual cancellation/resolution.
 
 ## Repeat ordering
 
@@ -48,7 +48,7 @@ The `spec` fields are `dishes`, `ingredients`, `exclusions`, `allergies`, `quant
 
 Schema version 2 adds quotes and a current-approval pointer. Opening a v1 database migrates it transactionally without deleting requests. Historical v1 request retries still return their committed IDs; fresh submissions now require the structured meal/budget fields. Legacy requests without these fields must be repeated and completed before quoting. Back up the pilot database before upgrading a real deployment; rollback to v1 code against a v2 file is unsupported.
 
-Deleting a request, erasing its customer's account or purging 30-day payloads also clears all associated quote/menu/allergy/approval snapshot payloads. Identifier/version/amount metadata follows the existing 90-day retention window; backups/WAL/exports need the operator's retention policy too. Deleting stored information is not an operational cancellation or instruction to stop a chef; contact the operator about active preparation. Audit rows retain action IDs and actors, not meal/contact/credential bodies.
+After cancelling/resolving any active order, deleting a request clears its associated payloads. Erasing its customer's account or purging 30-day payloads also clears all associated quote/menu/allergy/approval snapshot payloads. Identifier/version/amount metadata follows the existing 90-day retention window; backups/WAL/exports need the operator's retention policy too. Deleting stored information is not an operational cancellation or instruction to stop a chef; contact the operator about active preparation. Audit rows retain action IDs and actors, not meal/contact/credential bodies.
 
 ## Acceptance and verification
 

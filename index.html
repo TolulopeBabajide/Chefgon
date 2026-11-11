@@ -70,7 +70,8 @@ footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
 </section>
 
 <section id="chefs" hidden>
-<h2>Sample chef profiles</h2><p class="mut">Illustrative profiles, not verified or bookable availability.</p>
+<h2 id="chefHeading">Sample chef profiles</h2><p id="chefHelp" class="mut">Illustrative profiles, not verified or bookable availability.</p>
+<button id="refreshProfiles" class="btn alt" type="button" hidden>Refresh chef profiles</button><p id="profilesStatus" role="status"></p>
 <div class="grid" id="chefList"></div>
 </section>
 
@@ -130,6 +131,7 @@ footer{text-align:center;padding:24px;color:var(--mut);font-size:13px}
 
 <script src="config.js"></script>
 <script src="booking.js"></script>
+<script src="operations-ui.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

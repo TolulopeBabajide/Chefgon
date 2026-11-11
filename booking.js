@@ -44,11 +44,12 @@
     if (phone.startsWith('0')) return /^0[789]\d{9}$/.test(digits);
     return phone.startsWith('+') && /^[1-9]\d{7,14}$/.test(digits);
   }
+  function isChefId(value) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value || ''); }
   function validate(input, now = new Date()) {
     const value = Object.fromEntries(FIELDS.map(k => [k, typeof input[k] === 'string' ? input[k].trim() : '']));
     const errors = {};
     if (!['home', 'deliver'].includes(value.mode)) errors.mode = 'Choose how the chef should prepare your food.';
-    if (value.chef && !CHEFS.some(c => c.name === value.chef)) errors.chef = 'Choose a listed chef or Any available chef.';
+    if (value.chef && !CHEFS.some(c => c.name === value.chef) && !isChefId(value.chef)) errors.chef = 'Choose a listed chef or Any available chef.';
     if (!servicesFor(value.mode).some(s => s.name === value.service)) errors.service = 'Choose a service available for this cooking mode.';
     const when = requestedTime(value.date, value.time);
     if (!Number.isFinite(when)) errors.date = 'Enter a valid date and time in Lagos.';
@@ -72,7 +73,7 @@
     return [
       'Hi CHEFgo, please review my request (not yet confirmed).',
       'Mode: ' + (request.mode === 'deliver' ? 'Cook and deliver' : 'Cook at my home'),
-      'Chef: ' + (request.chef || 'Any available chef'),
+      'Chef: ' + (isChefId(request.chef) ? 'Selected chef profile (preference, not a reservation)' : request.chef || 'Any available chef'),
       'Service: ' + request.service,
       'Date: ' + request.date,
       'Time: ' + request.time + ' (Africa/Lagos, UTC+01:00)',
@@ -104,5 +105,5 @@
     try { storage.removeItem('cg_reqs'); storage.removeItem('cg_chefs'); return true; }
     catch { return false; }
   }
-  return { AREAS, SERVICES, CHEFS, LIMITS, FIELDS, money, servicesFor, lagosDate, requestedTime, validPhone, validate, message, operatorNumber, whatsappUrl, clearLegacy };
+  return { AREAS, SERVICES, CHEFS, LIMITS, FIELDS, money, servicesFor, lagosDate, requestedTime, validPhone, isChefId, validate, message, operatorNumber, whatsappUrl, clearLegacy };
 });

@@ -3,7 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { ApiError, digest } = require('./store.cjs');
-const PUBLIC_FILES = new Set(['index.html', 'booking.js', 'app.js', 'config.js']);
+const PUBLIC_FILES = new Set(['index.html', 'booking.js', 'app.js', 'config.js', 'operations-ui.js']);
 async function body(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw new ApiError(415, 'Use application/json.');
   if (Number(req.headers['content-length']) > 16384) { req.resume(); throw new ApiError(413, 'Request body is too large.'); }
@@ -50,10 +50,29 @@ function createServer({ store, origin, root = path.resolve(__dirname, '..'), rat
       if (req.method !== 'GET') store.rate('write:' + user.id, 30);
       if (pathname === '/api/me' && req.method === 'GET') { json(200, { user }); return; }
       if (pathname === '/api/chefs' && req.method === 'GET') { json(200, { chefs: store.chefs(user) }); return; }
+      if (pathname === '/api/chef-profiles' && req.method === 'GET') { json(200, { profiles: store.profiles(user) }); return; }
+      const profileRoute = /^\/api\/chef-profiles\/([0-9a-f-]{36})\/(verification|services|windows)$/.exec(pathname);
+      if (profileRoute && req.method === 'POST') {
+        const [, id, action] = profileRoute;
+        const input = await body(req);
+        if (action === 'verification') json(200, { profile: store.verifyChef(user, id, input) });
+        if (action === 'services') json(200, { profile: store.configureChef(user, id, input) });
+        if (action === 'windows') json(201, { window: store.addWindow(user, id, input) });
+        return;
+      }
+      const windowRoute = /^\/api\/availability\/([0-9a-f-]{36})$/.exec(pathname);
+      if (windowRoute && req.method === 'DELETE') { store.removeWindow(user, windowRoute[1]); json(200, { closed: true }); return; }
       if (pathname === '/api/requests' && req.method === 'GET') { json(200, { requests: store.list(user) }); return; }
       if (pathname === '/api/requests' && req.method === 'POST') {
         const result = store.create(user, await body(req), req.headers['idempotency-key']);
         json(result.replayed ? 200 : 201, result); return;
+      }
+      const operationRoute = /^\/api\/requests\/([0-9a-f-]{36})\/(transition|review)$/.exec(pathname);
+      if (operationRoute && req.method === 'POST') {
+        const [, id, action] = operationRoute; const input = await body(req);
+        if (action === 'transition') json(200, { request: store.transition(user, id, input) });
+        else json(201, { review: store.review(user, id, input) });
+        return;
       }
       const quoteRoute = /^\/api\/requests\/([0-9a-f-]{36})\/(quotes|preparation)(?:\/([0-9a-f-]{36})\/decision)?$/.exec(pathname);
       if (quoteRoute && req.method === 'POST') {

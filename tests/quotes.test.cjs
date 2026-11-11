@@ -1,3 +1,4 @@
+const { readyChef } = require('./fixtures.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
@@ -17,6 +18,7 @@ function offer(expectedVersion = 0) {
 async function setup(t) {
   let now = initialTime; const store = new Store(':memory:', () => now);
   const accounts = Object.fromEntries(['customer', 'other', 'chef', 'secondChef', 'operator'].map(n => [n, store.provision(n, n === 'other' ? 'customer' : n === 'secondChef' ? 'chef' : n)]));
+  for (const name of ['chef', 'secondChef']) readyChef(store, accounts.operator.user, accounts[name].user.id, ['2026-11-13']);
   const server = createServer({ store, origin: 'http://127.0.0.1:0' });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
@@ -127,6 +129,7 @@ test('audit failure rolls quote mutation back without discarding prior approval'
 });
 test('request deletion clears quote and approval payloads without removing retry metadata', async t => {
   const x = await setup(t); const quote = (await x.propose()).data.request.quotes[0]; await x.decide(quote);
+  x.store.transition(x.accounts.customer.user, x.id, { action: 'cancel', expectedStatus: 'approved', reason: 'customer_request' });
   assert.equal((await x.call(x.id, 'customer', undefined, 'DELETE')).status, 200);
   const row = x.store.db.prepare('SELECT * FROM quotes').get();
   for (const field of ['spec', 'items', 'allergy_note', 'approval_snapshot']) assert.equal(row[field], null);
@@ -144,7 +147,7 @@ test('v1 database migration preserves legacy requests and their idempotent retri
     db.prepare('INSERT INTO users VALUES (?,?,?)').run(user.id, user.name, user.role);
     db.prepare('INSERT INTO requests(id,customer_id,idempotency_key,payload_hash,payload,created_at) VALUES (?,?,?,?,?,?)').run(id, user.id, key, digest(payload), payload, initialTime);
     db.close(); db = null; store = new Store(filename, () => initialTime);
-    assert.equal(store.db.prepare('PRAGMA user_version').get().user_version, 2);
+    assert.equal(store.db.prepare('PRAGMA user_version').get().user_version, 3);
     assert.deepEqual(store.get(user, id).details, legacy);
     assert.equal(store.create(user, legacy, key).request.id, id);
     assert.equal(store.create(user, legacy, key).replayed, true);

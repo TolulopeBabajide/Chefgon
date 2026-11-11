@@ -10,6 +10,8 @@
   let account = null;
   let sessionVersion = 0;
   let requestViewVersion = 0;
+  let profilesVersion = 0;
+  const profileNames = new Map();
   let retry = null;
   let submitting = false;
   let submitted = null;
@@ -19,6 +21,9 @@
     $('privacyNotice').textContent = 'Your details stay in this page’s memory until you choose Submit request to operator. Submission stores them on the pilot server so your account, authorised operators and an assigned chef can access them. No booking is confirmed by submission. Browser storage is not used for access keys or requests.';
     $('reviewHelp').textContent = 'Check these details before submitting to the shared service. Submission does not confirm chef availability, ingredients or price.';
     $('openWhatsapp').hidden = true;
+    $('chefHeading').textContent = 'Chef profiles and availability';
+    $('chefHelp').textContent = 'Verification means an operator reviewed the stated evidence, not a safety guarantee. A request or quote is not a capacity reservation until approval.';
+    $('refreshProfiles').hidden = false;
   }
   try {
     if (!B.clearLegacy(window.localStorage)) throw new Error('Storage cleanup unavailable');
@@ -56,7 +61,7 @@
     $('tl').textContent = deliver ? 'Delivery time (Lagos)' : 'Time (Lagos)';
     invalidateReview();
   }
-  $('chef').replaceChildren(option('Any available chef', ''), ...B.CHEFS.map(c => option(c.name)));
+  $('chef').replaceChildren(option('Any available chef', ''), ...(apiEnabled ? [] : B.CHEFS.map(c => option(c.name))));
   $('area').replaceChildren(...B.AREAS.map(a => option(a)));
   $('date').min = B.lagosDate();
   updateMode();
@@ -65,7 +70,7 @@
     card.append(node('div', service.icon), node('b', service.name), document.createTextNode(' '), node('span', service.price, 'price'), node('p', service.description, 'mut'));
     $('svc').append(card);
   }
-  for (const chef of B.CHEFS) {
+  if (!apiEnabled) for (const chef of B.CHEFS) {
     const card = node('div', undefined, 'card chef');
     const details = node('div');
     details.append(node('b', chef.name), node('div', 'Sample profile · ' + chef.years + ' years experience (illustrative)', 'tag'), node('div', chef.specialty, 'mut'));
@@ -135,7 +140,7 @@
     errors(result.errors);
     if (!result.ok) return;
     review = result.value;
-    $('reviewText').textContent = B.message(review);
+    $('reviewText').textContent = B.message({ ...review, chef: profileNames.get(review.chef) || review.chef });
     const configured = Boolean(B.operatorNumber(window.CHEFGO_CONFIG?.whatsappNumber));
     $('configNotice').hidden = apiEnabled || configured;
     $('openWhatsapp').disabled = !configured;
@@ -168,11 +173,12 @@
     } finally { clearTimeout(timeout); }
   }
   function clearSession(message = 'Signed out. This page no longer holds your access key or request details.') {
-    accessKey = ''; account = null; retry = null; submitted = null; sessionVersion++; requestViewVersion++;
+    accessKey = ''; account = null; retry = null; submitted = null; sessionVersion++; requestViewVersion++; profilesVersion++;
     form.reset(); updateMode();
     $('sharedRequests').replaceChildren(); $('requestsStatus').textContent = '';
     $('signOut').hidden = true; $('accessKey').value = ''; $('accessKey').disabled = false;
     $('accountStatus').textContent = message;
+    if (apiEnabled) { profileNames.clear(); $('chefList').replaceChildren(); $('chef').replaceChildren(option('Any available chef', '')); $('profilesStatus').textContent = 'Sign in to view chef profiles.'; }
   }
   $('accessForm').addEventListener('submit', async event => {
     event.preventDefault();
@@ -188,9 +194,33 @@
       if (version !== sessionVersion) return;
       account = result.user; $('accessKey').disabled = true; $('signOut').hidden = false;
       $('accountStatus').textContent = 'Signed in as ' + account.name + ' (' + account.role + ').';
-      invalidateReview(); await refreshRequests();
+      invalidateReview(); await refreshAll();
     } catch (error) { if (version === sessionVersion) { accessKey = ''; $('accountStatus').textContent = error.message; } }
   });
+  async function refreshAll() { await Promise.all([refreshRequests(), refreshProfiles()]); }
+  async function refreshProfiles() {
+    if (!apiEnabled) return;
+    const version = sessionVersion; const viewVersion = ++profilesVersion;
+    $('chefList').replaceChildren();
+    if (!account) { $('profilesStatus').textContent = 'Sign in to view chef profiles.'; return; }
+    $('profilesStatus').textContent = 'Loading chef profiles…';
+    try {
+      const data = await api('chef-profiles');
+      if (version !== sessionVersion || viewVersion !== profilesVersion) return;
+      profileNames.clear();
+      const selected = $('chef').value;
+      const selectable = data.profiles.filter(p => !p.sample && p.verificationStatus === 'verified');
+      selectable.forEach(p => profileNames.set(p.id, p.name));
+      $('chef').replaceChildren(option('Any available chef', ''), ...selectable.map(p => option(p.name, p.id)));
+      if (selectable.some(p => p.id === selected)) $('chef').value = selected;
+      else if (selected) invalidateReview();
+      $('profilesStatus').textContent = data.profiles.length ? data.profiles.length + ' profile(s).' : 'No reviewed, non-sample chefs are currently listed.';
+      for (const profile of data.profiles) {
+        $('chefList').append(window.ChefgoOperationsUI.profile(profile, { account, api, refresh: refreshAll, isCurrent: () => version === sessionVersion, choose: p => { $('chef').value = p.id; invalidateReview(); location.hash = 'book'; show(); $('chef').focus(); } }));
+      }
+    } catch (error) { if (version === sessionVersion && viewVersion === profilesVersion) $('profilesStatus').textContent = error.message; }
+  }
+  $('refreshProfiles').addEventListener('click', refreshProfiles);
   $('signOut').addEventListener('click', () => clearSession());
   $('submitShared').addEventListener('click', async () => {
     if (!apiEnabled || !review || account?.role !== 'customer' || submitting) return;
@@ -232,7 +262,7 @@
     async function change(route, input) {
       const version = sessionVersion;
       status.textContent = 'Saving…';
-      try { await api(route, { method: 'POST', body: JSON.stringify(input) }); if (version === sessionVersion) await refreshRequests(); }
+      try { await api(route, { method: 'POST', body: JSON.stringify(input) }); if (version === sessionVersion) await refreshAll(); }
       catch (error) { if (version === sessionVersion) status.textContent = error.message; }
     }
     card.append(node('h4', 'Chef quotes'));
@@ -329,7 +359,7 @@
       $('requestsStatus').textContent = data.requests.length ? data.requests.length + ' request(s). Showing up to 100 most recent.' : 'No requests available to this account.';
       for (const request of data.requests) {
         const card = node('article', undefined, 'card'); card.dataset.requestId = request.id;
-        card.append(node('h3', request.id), node('p', 'Status: ' + request.status), node('h4', 'Your original request'), node('pre', B.message(request.details), 'review'));
+        card.append(node('h3', request.id), node('p', 'Status: ' + request.status), node('h4', 'Your original request'), node('pre', B.message({ ...request.details, chef: request.preferredChefName || request.details.chef }), 'review'));
         card.append(node('p', request.assignedChefId ? 'Assigned chef account: ' + request.assignedChefId : 'No chef assigned.'));
         if (account.role === 'operator') {
           const label = node('label', 'Assign an active chef');
@@ -352,13 +382,14 @@
             if (!window.confirm('Delete this request’s stored meal and contact details?')) return;
             const currentVersion = sessionVersion;
             remove.disabled = true;
-            try { await api('requests/' + request.id, { method: 'DELETE' }); if (currentVersion === sessionVersion) { submitted = null; await refreshRequests(); } }
+            try { await api('requests/' + request.id, { method: 'DELETE' }); if (currentVersion === sessionVersion) { submitted = null; await refreshAll(); } }
             catch (error) { if (currentVersion === sessionVersion) $('requestsStatus').textContent = error.message; }
             finally { remove.disabled = false; }
           });
           card.append(remove);
         }
         renderQuotes(card, request);
+        window.ChefgoOperationsUI.fulfilment(card, request, { account, api, refresh: refreshAll, isCurrent: () => version === sessionVersion });
         $('sharedRequests').append(card);
       }
     } catch (error) { if (version === sessionVersion && viewVersion === requestViewVersion) $('requestsStatus').textContent = error.message; }
@@ -377,4 +408,5 @@
     $('openStatus').textContent = 'WhatsApp was requested. If it did not open, allow the new tab and try again. Press Send in WhatsApp, then await confirmation. This page cannot verify sending or delivery.';
   });
   show();
+  if (apiEnabled) refreshProfiles();
 })();

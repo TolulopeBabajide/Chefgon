@@ -1,3 +1,4 @@
+const { readyChef } = require('./fixtures.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
@@ -9,6 +10,7 @@ after(async () => { await browser?.close(); });
 async function setup(t) {
   const store = new Store(':memory:');
   const users = Object.fromEntries(['customer', 'other', 'operator', 'chef'].map(name => [name, store.provision(name, name === 'other' ? 'customer' : name)]));
+  readyChef(store, users.operator.user, users.chef.user.id);
   const server = createServer({ store, origin: 'http://127.0.0.1:0' });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
@@ -120,9 +122,10 @@ test('revocation clears visible shared data on the next protected request', asyn
   assert.equal(await p.locator('#sharedRequests article').count(), 0);
   assert.equal(await p.locator('#addr').inputValue(), '');
 });
-async function quoteSetup(t) {
+async function quoteSetup(t, mode = 'home') {
   const x = await setup(t); const customer = await x.page('customer');
   await prepare(customer);
+  if (mode === 'deliver') { await customer.getByLabel('Cook and deliver', { exact: true }).check(); await customer.getByRole('button', { name: 'Review request', exact: true }).click(); }
   await customer.getByRole('button', { name: 'Submit request to operator', exact: true }).click();
   await customer.getByText('Submitted to the service. Request ID:', { exact: false }).waitFor();
   const id = x.store.list(x.users.customer.user)[0].id;
@@ -186,4 +189,77 @@ test('an expired quote approval is rejected in the browser without a success sta
   await x.customer.getByText('The quote has expired. Ask the chef for a new quote.', { exact: true }).waitFor();
   assert.equal(x.store.get(x.users.customer.user, x.id).status, 'quoted');
   assert.equal(x.store.get(x.users.customer.user, x.id).approvedQuoteId, null);
+});
+test('operator reviews a real-profile fixture and chef configures services and availability in the UI', async t => {
+  const x = await setup(t);
+  x.users.pendingChef = x.store.provision('pendingChef', 'chef');
+  const operator = await x.page('operator');
+  await operator.getByRole('button', { name: 'Chefs', exact: true }).click();
+  await operator.getByRole('button', { name: 'Refresh chef profiles', exact: true }).click();
+  const operatorCard = operator.locator('[data-profile-id="' + x.users.pendingChef.user.id + '"]');
+  await operatorCard.waitFor();
+  await operatorCard.getByLabel('Sample or demonstration profile', { exact: true }).uncheck();
+  await operatorCard.getByLabel('Operator review status', { exact: true }).selectOption('verified');
+  for (const label of ['Identity evidence reviewed', 'Kitchen evidence reviewed', 'Allergen-handling evidence reviewed']) await operatorCard.getByLabel(label, { exact: true }).check();
+  await operatorCard.getByLabel('Internal evidence reference (no identity document contents)', { exact: true }).fill('synthetic-ui-review');
+  await operatorCard.getByRole('button', { name: 'Save operator review', exact: true }).click();
+  await operatorCard.getByText('Operator review: verified', { exact: true }).waitFor();
+  const chef = await x.page('pendingChef'); await chef.getByRole('button', { name: 'Chefs', exact: true }).click();
+  const card = chef.locator('[data-profile-id="' + x.users.pendingChef.user.id + '"]'); await card.waitFor();
+  assert.equal(await card.locator('.profile-verification').count(), 0);
+  await card.getByLabel('Area: Lekki', { exact: true }).check(); await card.getByLabel('Offer cook and deliver', { exact: true }).check();
+  await card.getByLabel('Maximum guests or portions', { exact: true }).fill('10'); await card.getByLabel('Preparation lead time in minutes', { exact: true }).fill('60');
+  await card.getByRole('button', { name: 'Save service settings', exact: true }).click();
+  await card.getByText('Areas: Lekki', { exact: true }).waitFor();
+  await card.getByLabel('Window start (Lagos time)', { exact: true }).fill('2099-11-11T10:00');
+  await card.getByLabel('Window end (Lagos time)', { exact: true }).fill('2099-11-11T18:00');
+  await card.getByLabel('Maximum orders in this window', { exact: true }).fill('1');
+  await card.getByRole('button', { name: 'Publish availability', exact: true }).click();
+  await card.getByText(/1 \/ 1 order places remaining/).waitFor();
+  const customer = await x.page('customer'); await customer.getByRole('button', { name: 'Chefs', exact: true }).click();
+  const publicCard = customer.locator('[data-profile-id="' + x.users.pendingChef.user.id + '"]'); await publicCard.waitFor();
+  assert.equal(await publicCard.locator('.profile-verification').count(), 0);
+  await publicCard.getByRole('button', { name: 'Request this chef', exact: true }).click();
+  assert.equal(await customer.locator('#chef').inputValue(), x.users.pendingChef.user.id);
+});
+test('delivered order is completed by customer and only then produces a public rating', async t => {
+  const x = await quoteSetup(t, 'deliver'); await x.propose(1); await x.accept(1); await x.refresh(x.chef);
+  await x.chef.getByRole('button', { name: 'Start approved preparation', exact: true }).click();
+  await x.chef.getByText('Status: preparing', { exact: true }).waitFor();
+  for (const [button, state] of [['Mark food ready', 'ready'], ['Mark dispatched', 'dispatched'], ['Mark delivered', 'delivered']]) {
+    await x.chef.getByRole('button', { name: button, exact: true }).click(); await x.chef.getByText('Status: ' + state, { exact: true }).waitFor();
+  }
+  await x.refresh(x.customer);
+  await x.customer.getByRole('button', { name: 'Confirm order complete', exact: true }).click();
+  await x.customer.getByText('Status: completed', { exact: true }).waitFor();
+  await x.customer.getByLabel('Rate this completed order', { exact: true }).selectOption('4');
+  await x.customer.getByRole('button', { name: 'Submit completed-order rating', exact: true }).click();
+  await x.customer.getByText('Completed-order rating: 4 / 5', { exact: true }).waitFor();
+  await x.customer.getByRole('button', { name: 'Chefs', exact: true }).click();
+  const card = x.customer.locator('[data-profile-id="' + x.users.chef.user.id + '"]');
+  await card.getByText('4.0 / 5 from 1 completed-order rating(s)', { exact: true }).waitFor();
+  assert.equal(x.store.db.prepare('SELECT active FROM reservations WHERE request_id=?').get(x.id).active, 0);
+});
+test('customer cancellation before preparation releases capacity without creating a rating', async t => {
+  const x = await quoteSetup(t); await x.propose(1); await x.accept(1);
+  await x.customer.getByLabel('Reason for status change', { exact: true }).selectOption('customer_request');
+  await x.customer.getByRole('button', { name: 'Cancel order', exact: true }).click();
+  await x.customer.getByText('Status: cancelled', { exact: true }).waitFor();
+  assert.equal(await x.customer.getByLabel('Rate this completed order', { exact: true }).count(), 0);
+  assert.equal(x.store.db.prepare('SELECT active FROM reservations WHERE request_id=?').get(x.id).active, 0);
+  await x.refresh(x.chef); assert.equal(await x.chef.getByRole('button', { name: 'Start approved preparation', exact: true }).count(), 0);
+});
+test('operator blocks active preparation and resumes it with an explicit reason', async t => {
+  const x = await quoteSetup(t); await x.propose(1); await x.accept(1); await x.refresh(x.chef);
+  await x.chef.getByRole('button', { name: 'Start approved preparation', exact: true }).click();
+  await x.chef.getByText('Status: preparing', { exact: true }).waitFor();
+  const operator = await x.page('operator'); await operator.getByRole('button', { name: 'Requests', exact: true }).click();
+  await operator.getByRole('button', { name: 'Refresh requests', exact: true }).click();
+  await operator.getByLabel('Reason for status change', { exact: true }).selectOption('verification_hold');
+  await operator.getByRole('button', { name: 'Block for resolution', exact: true }).click();
+  await operator.getByText('Status: blocked', { exact: true }).waitFor();
+  await x.refresh(x.chef); assert.equal(await x.chef.getByRole('button', { name: 'Mark food ready', exact: true }).count(), 0);
+  await operator.getByLabel('Reason for status change', { exact: true }).selectOption('operator_resolution');
+  await operator.getByRole('button', { name: 'Resume after resolution', exact: true }).click();
+  await operator.getByText('Status: preparing', { exact: true }).waitFor();
 });

@@ -79,3 +79,8 @@ Request and audit insertion commit together. Database/commit failures roll back 
 `npm test` runs domain and real HTTP/SQLite tests. `npm run test:browser` runs static-demo regressions plus real backend tests using isolated customer/operator/chef browser contexts and synthetic records. Tests intercept the legacy WhatsApp handoff and do not send messages. Two isolated contexts model two devices against the same service; no physical phones or production network were tested.
 
 Before any real pilot: identify the operator/data owner; provision accounts privately; configure HTTPS/persistent storage and backup/restore; schedule and verify purge; test on two real devices; validate actual chef identity and safety/availability procedures. Before a public launch: finish #5/#6, choose managed identity/recovery/MFA and deployment ownership, review capacity/monitoring/distributed abuse controls, and review applicable data/food handling obligations for the intended operation. No production deployment is part of this PR.
+
+
+## Chef operations extension
+
+Schema v3 adds operator-reviewed profiles, service/availability settings, transactional capacity reservations, guarded fulfilment transitions and completed-order ratings. See [fulfilment.md](fulfilment.md) for routes, role rules, migration/retention and manual operating gates. Registration does not verify a chef, and no real-world kitchen or courier checks are automated.

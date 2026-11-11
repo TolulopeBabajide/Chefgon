@@ -29,7 +29,7 @@ This is an enquiry, not an automatic booking. The operator must discuss allergie
 
 ## Local preview
 
-No build is needed. For the static-only demo, run `python3 -m http.server 8000`, then open `http://localhost:8000`. Keep `index.html`, `config.js`, `booking.js` and `app.js` together when hosting the static site. To test durable requests use `npm start` instead. No hosting or production configuration is changed by this branch.
+No build is needed. For the static-only demo, run `python3 -m http.server 8000`, then open `http://localhost:8000`. Keep `index.html`, `config.js`, `booking.js`, `operations-ui.js` and `app.js` together when hosting the static site. To test durable requests use `npm start` instead. No hosting or production configuration is changed by this branch.
 
 ## Automated checks
 
@@ -62,4 +62,4 @@ Each issue contains acceptance criteria, dependencies and test cases:
 - [#6 Chef verification, availability and fulfilment](https://github.com/TolulopeBabajide/Chefgon/issues/6)
 - [#7 Regression tests and CI](https://github.com/TolulopeBabajide/Chefgon/issues/7)
 
-See [the manual acceptance checklist](docs/acceptance.md) and [quote acceptance criteria](docs/quotes.md). Shared bookings, invite-only roles and versioned personalised quotes/approval are implemented in the pilot backend. Public onboarding, payments, verified chef capacity, delivery/completion/cancellation integration and London support remain future work. The backend revalidates requests and permissions independently of the browser.
+See [the manual acceptance checklist](docs/acceptance.md) and [quote acceptance criteria](docs/quotes.md). Shared bookings, invite-only roles and versioned personalised quotes/approval are implemented in the pilot backend. Operator-controlled chef review, availability reservations and human-reported fulfilment/rating workflows are also implemented; see [fulfilment acceptance and limits](docs/fulfilment.md). Public onboarding, payments, real-world evidence/kitchen checks, live courier integration and London support remain future work. The backend revalidates requests and permissions independently of the browser.
